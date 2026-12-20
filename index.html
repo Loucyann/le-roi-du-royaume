@@ -219,6 +219,23 @@
     #eventPanel .et { font-size: 16px; }
     #joyBase { width: 108px; height: 108px; left: 14px; }
   }
+  /* ---------- Combat de boss : barre de vie ---------- */
+  #bossHud { position: fixed; left: 50%; transform: translateX(-50%); z-index: 27;
+    top: calc(150px + env(safe-area-inset-top, 0px)); width: min(560px, calc(100vw - 24px));
+    background: rgba(30,16,16,.9); border: 2px solid #c0392b; border-radius: 14px;
+    padding: 8px 16px 10px; text-align: center; pointer-events: none;
+    box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+  #bossHud .bn { font-size: 17px; font-weight: 800; color: #ffd9d0; letter-spacing: .04em; }
+  #bossBarWrap { height: 15px; margin-top: 5px; background: #2b0f0c; border-radius: 8px;
+    overflow: hidden; border: 1px solid rgba(0,0,0,.7); }
+  #bossBar { height: 100%; width: 100%; border-radius: 8px;
+    background: linear-gradient(90deg,#7c2118,#e74c3c,#ff8a5c);
+    transition: width .25s ease-out; }
+  #bossHud .bk { font-size: 14px; color: #ffe9b0; margin-top: 4px; font-weight: 700; }
+  @media (max-width: 640px) {
+    #bossHud { top: calc(178px + env(safe-area-inset-top, 0px)); }
+    #bossHud .bn { font-size: 15px; }
+  }
   #errBox { position: fixed; inset: auto 10px 10px 10px; z-index: 99; background: #5e1410; color: #ffe;
     border-radius: 10px; padding: 10px 14px; font-size: 14px; display: none; white-space: pre-wrap; }
 
@@ -321,6 +338,12 @@
 <button id="hitBtn" class="villageBtn hidden">Frapper</button>
 <button id="returnBtn" class="hidden">Rentrer au château</button>
 
+<div id="bossHud" class="hidden">
+  <div class="bn">L'Urssaf furieux</div>
+  <div id="bossBarWrap"><div id="bossBar"></div></div>
+  <div class="bk" id="bossKingHp"></div>
+</div>
+
 <div id="toast"></div>
 
 <div class="overlay" id="titleCard">
@@ -334,8 +357,9 @@
       <div>Chaque choix change l'<b>or</b>, le <b>peuple</b>, la <b>peur</b> et la <b>magie</b>. Si une jauge tombe à 0 ou monte à 100, ton règne se termine !</div>
       <div>Écoute bien chaque sujet, observe-le... et décide comme un vrai roi.</div>
       <div>Regarde autour de toi : les offrandes grandissent ou fondent selon ta richesse. Collectionne tous les habitants dans l'<b>Index</b>.</div>
-      <div>Des <b>événements surprises</b> arrivent parfois au château. Tu peux aussi <b>sortir au village quand tu veux</b> avec le bouton vert : plus de <b>100 habitants</b> y vivent en rond autour du château, entourés par la forêt. Parle-leur... ou frappe-les, mais ta réputation baissera !</div>
+      <div>Des <b>événements surprises</b> arrivent parfois au château. Tu peux aussi <b>sortir au village quand tu veux</b> avec le bouton vert : les <b>habitants</b> y vivent en rond autour du château, entourés par la forêt : ils vont au marché, à la fontaine, puis rentrent chez eux. Parle-leur... ou frappe-les, mais ta réputation baissera !</div>
       <div>Attention : des <b>invasions ennemies</b> peuvent arriver ! Tu combattras dehors avec <b>30 gardes</b> à tes côtés.</div>
+      <div>Attention à la <b>dette</b> : si ton or passe sous <b>-900</b>, l'<b>Urssaf</b> viendra réclamer <b>999 or</b>... et tu seras obligé de dire oui. La suite, tu verras.</div>
       <div>Attention au <b>cachot</b> : les prisonniers essaient parfois de <b>s'enfuir</b> ! Et après <b>2 audiences</b> là-dessous, ils deviennent des <b>squelettes rigolos</b> qui restent assis pour toujours.</div>
     </div>
     <button class="bigBtn" id="startBtn">Commencer le règne</button>
@@ -575,6 +599,152 @@ function addGlow(parent, x, y, z, size, opacity) {
     blending: THREE.AdditiveBlending }));
   sp.position.set(x, y, z); sp.scale.set(size, size, 1);
   parent.add(sp); return sp;
+}
+/* ---------- textures des lampadaires : bois, fer forgé, verre à flamme, pierre ---------- */
+const lampWoodTex = canvasTex(128, 256, (g,w,h) => {
+  g.fillStyle = "#5d4023"; g.fillRect(0,0,w,h);
+  for (let i=0;i<46;i++) { /* grain vertical ondulé */
+    const x = Math.random()*w;
+    g.strokeStyle = pick(["rgba(46,29,14,.55)","rgba(122,86,48,.5)","rgba(84,56,30,.6)","rgba(150,110,66,.35)"]);
+    g.lineWidth = rand(1, 3.2);
+    g.beginPath(); g.moveTo(x, -6);
+    for (let y=0;y<=h;y+=32) g.lineTo(x + Math.sin(y*.05 + i)*3.5, y);
+    g.stroke();
+  }
+  for (let i=0;i<5;i++) { /* nœuds du bois */
+    const kx = rand(14, w-14), ky = rand(20, h-20);
+    for (let r=7;r>1;r-=2) {
+      g.strokeStyle = "rgba(40,24,10," + (.35 + (7-r)*.09) + ")"; g.lineWidth = 1.6;
+      g.beginPath(); g.ellipse(kx, ky, r*.72, r, 0, 0, 7); g.stroke();
+    }
+    g.fillStyle = "#2e1c0c"; g.beginPath(); g.ellipse(kx, ky, 2.2, 3.2, 0, 0, 7); g.fill();
+  }
+  for (let i=0;i<7;i++) { /* fissures sombres */
+    const x = Math.random()*w, y = Math.random()*h;
+    g.strokeStyle = "rgba(30,18,8,.7)"; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-3,3), y + rand(18,52)); g.stroke();
+  }
+  g.fillStyle = "rgba(255,225,180,.08)"; g.fillRect(0,0,10,h);
+});
+lampWoodTex.wrapS = lampWoodTex.wrapT = THREE.RepeatWrapping;
+lampWoodTex.repeat.set(2, 1);
+const lampIronTex = canvasTex(128, 128, (g,w,h) => {
+  g.fillStyle = "#2c2c33"; g.fillRect(0,0,w,h);
+  for (let i=0;i<260;i++) { /* métal martelé */
+    g.fillStyle = pick(["rgba(72,74,86,.35)","rgba(20,20,26,.4)","rgba(96,98,112,.22)","rgba(52,52,62,.4)"]);
+    g.beginPath(); g.ellipse(Math.random()*w, Math.random()*h, rand(3,11), rand(2,6), rand(0,3), 0, 7); g.fill();
+  }
+  for (let i=0;i<90;i++) { /* points de rouille */
+    g.fillStyle = pick(["rgba(150,84,40,.5)","rgba(112,58,30,.55)","rgba(178,104,52,.35)"]);
+    g.beginPath(); g.arc(Math.random()*w, Math.random()*h, rand(.8,2.8), 0, 7); g.fill();
+  }
+  for (let i=0;i<26;i++) { /* rayures claires */
+    g.strokeStyle = "rgba(190,196,210,.28)"; g.lineWidth = 1;
+    const x = Math.random()*w, y = Math.random()*h;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-16,16), y + rand(-5,5)); g.stroke();
+  }
+  [9, h-9].forEach(y => { /* rangées de rivets */
+    for (let x=10;x<w;x+=21) {
+      g.fillStyle = "#17171d"; g.beginPath(); g.arc(x, y+1.4, 3.4, 0, 7); g.fill();
+      g.fillStyle = "#7d8090"; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
+      g.fillStyle = "rgba(235,240,250,.85)"; g.beginPath(); g.arc(x-1, y-1.1, 1.1, 0, 7); g.fill();
+    }
+  });
+});
+lampIronTex.wrapS = lampIronTex.wrapT = THREE.RepeatWrapping;
+const lampGlassTex = canvasTex(128, 160, (g,w,h) => {
+  const gr = g.createRadialGradient(w/2, h*.58, 4, w/2, h*.55, w*.78);
+  gr.addColorStop(0, "#fff6d8"); gr.addColorStop(.32, "#ffd98a");
+  gr.addColorStop(.68, "#f2a84e"); gr.addColorStop(1, "#b96a26");
+  g.fillStyle = gr; g.fillRect(0,0,w,h);
+  const soot = g.createLinearGradient(0,0,0,h*.4); /* suie en haut du verre */
+  soot.addColorStop(0, "rgba(52,32,16,.55)"); soot.addColorStop(1, "rgba(52,32,16,0)");
+  g.fillStyle = soot; g.fillRect(0,0,w,h*.4);
+  for (let i=0;i<70;i++) { /* bulles et poussière dans le verre */
+    g.fillStyle = pick(["rgba(255,250,230,.35)","rgba(140,80,30,.25)"]);
+    g.beginPath(); g.arc(Math.random()*w, Math.random()*h, rand(.7,2), 0, 7); g.fill();
+  }
+  /* bougie + flamme dessinées dans la lanterne */
+  g.fillStyle = "#f4ead2"; g.fillRect(w/2-7, h*.74, 14, h*.2);
+  g.fillStyle = "rgba(190,160,110,.8)"; g.fillRect(w/2-7, h*.74, 4, h*.2);
+  g.fillStyle = "#3a2814"; g.fillRect(w/2-1, h*.68, 2, h*.07);
+  function flameShape(cx, cy, fw, fh, col) {
+    g.fillStyle = col; g.beginPath();
+    g.moveTo(cx, cy - fh);
+    g.quadraticCurveTo(cx + fw, cy - fh*.35, cx + fw*.62, cy + fh*.28);
+    g.quadraticCurveTo(cx + fw*.3, cy + fh*.62, cx, cy + fh*.62);
+    g.quadraticCurveTo(cx - fw*.3, cy + fh*.62, cx - fw*.62, cy + fh*.28);
+    g.quadraticCurveTo(cx - fw, cy - fh*.35, cx, cy - fh);
+    g.fill();
+  }
+  flameShape(w/2, h*.56, 17, 34, "rgba(244,130,32,.92)");
+  flameShape(w/2, h*.59, 11, 25, "rgba(255,190,70,.96)");
+  flameShape(w/2, h*.63, 6, 15, "#fff3c4");
+  /* reflets diagonaux sur la vitre */
+  g.fillStyle = "rgba(255,255,255,.16)";
+  g.beginPath(); g.moveTo(14,h); g.lineTo(48,0); g.lineTo(66,0); g.lineTo(34,h); g.closePath(); g.fill();
+  g.fillStyle = "rgba(255,255,255,.1)";
+  g.beginPath(); g.moveTo(78,h); g.lineTo(104,0); g.lineTo(114,0); g.lineTo(90,h); g.closePath(); g.fill();
+  /* montants en fer de la lanterne */
+  g.fillStyle = "#232329";
+  g.fillRect(0,0,w,9); g.fillRect(0,h-9,w,9); g.fillRect(0,0,9,h); g.fillRect(w-9,0,9,h);
+  g.fillRect(w/2-3.5, 0, 7, h); g.fillRect(0, h/2-3.5, w, 7);
+  g.fillStyle = "rgba(200,206,220,.5)";
+  g.fillRect(0,9,w,1.6); g.fillRect(9,0,1.6,h); g.fillRect(w/2-3.5,0,1.6,h);
+});
+const lampStoneTex = canvasTex(128, 128, (g,w,h) => {
+  g.fillStyle = "#7e7264"; g.fillRect(0,0,w,h);
+  for (let r=0;r<3;r++) {
+    let x = (r%2) * -26;
+    while (x < w) {
+      const bw = rand(42, 66), v = 122 + Math.floor(rand(-18, 24));
+      g.fillStyle = "rgb(" + v + "," + Math.floor(v*.92) + "," + Math.floor(v*.78) + ")";
+      g.fillRect(x+3, r*(h/3)+3, bw-6, h/3-6);
+      g.fillStyle = "rgba(255,255,255,.14)"; g.fillRect(x+3, r*(h/3)+3, bw-6, 5);
+      x += bw;
+    }
+  }
+  for (let i=0;i<900;i++) {
+    g.fillStyle = pick(["rgba(60,50,40,.25)","rgba(240,235,220,.2)","rgba(96,120,70,.28)"]);
+    g.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+  }
+});
+lampStoneTex.wrapS = lampStoneTex.wrapT = THREE.RepeatWrapping;
+const lampWoodMat = new THREE.MeshStandardMaterial({ map: lampWoodTex, roughness: .92 });
+const lampIronMat = new THREE.MeshStandardMaterial({ map: lampIronTex, roughness: .48, metalness: .72 });
+const lampGlassMat = new THREE.MeshStandardMaterial({ map: lampGlassTex,
+  emissive: 0xffffff, emissiveMap: lampGlassTex, emissiveIntensity: .62, roughness: .35 });
+const lampStoneMat = new THREE.MeshStandardMaterial({ map: lampStoneTex, roughness: .97 });
+const lampGlassMats = [lampGlassMat, lampGlassMat, lampIronMat, lampIronMat, lampGlassMat, lampGlassMat];
+/* un lampadaire complet et texturé : socle en pierre, poteau en bois cerclé de fer,
+   lanterne en verre avec flamme, toit en fer forgé et pointe dorée */
+function makeLampadaire(parent, x, z, s) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z); g.scale.setScalar(s || 1);
+  parent.add(g);
+  add(g, new THREE.CylinderGeometry(.3, .4, .42, 10), lampStoneMat, 0, .21, 0);
+  add(g, new THREE.CylinderGeometry(.17, .24, .2, 10), lampIronMat, 0, .5, 0);
+  add(g, new THREE.CylinderGeometry(.062, .098, 2.25, 12), lampWoodMat, 0, 1.66, 0);
+  [.78, 1.62, 2.46].forEach(y =>
+    add(g, new THREE.CylinderGeometry(.108, .108, .1, 12), lampIronMat, 0, y, 0));
+  [-1, 1].forEach(sd => { /* bras de fer sous la lanterne */
+    const arm = limb(g, 0, 2.34, 0, sd*.27, 2.72, 0, .032, 0x2c2c33, .5, .7);
+    arm.material = lampIronMat;
+    const arm2 = limb(g, 0, 2.34, 0, 0, 2.72, sd*.27, .032, 0x2c2c33, .5, .7);
+    arm2.material = lampIronMat;
+  });
+  add(g, new THREE.BoxGeometry(.5, .08, .5), lampIronMat, 0, 2.72, 0);
+  const lantern = add(g, new THREE.BoxGeometry(.42, .52, .42), lampGlassMats, 0, 3.02, 0);
+  lantern.castShadow = false;
+  [[-.21,-.21],[.21,-.21],[-.21,.21],[.21,.21]].forEach(c =>
+    add(g, new THREE.BoxGeometry(.055, .56, .055), lampIronMat, c[0], 3.02, c[1]));
+  add(g, new THREE.BoxGeometry(.52, .08, .52), lampIronMat, 0, 3.32, 0);
+  const cap = add(g, new THREE.ConeGeometry(.46, .36, 4), lampIronMat, 0, 3.54, 0);
+  cap.rotation.y = Math.PI/4;
+  add(g, new THREE.CylinderGeometry(.035, .035, .14, 8), lampIronMat, 0, 3.77, 0);
+  sph(g, .07, 0xf2c14e, 0, 3.88, 0, .32, .85);
+  const glow = addGlow(g, 0, 3.02, 0, 1.3, .42);
+  return { group: g, glow: glow };
 }
 function buildHall() {
   const floor = add(hall, new THREE.PlaneGeometry(19, 34),
@@ -914,13 +1084,8 @@ function buildOutside() {
   });
   /* lanternes le long du chemin + clôture cassée */
   [-2.6, 2.6].forEach(x => [-19.5, -24, -28.5].forEach(z => {
-    cyl(outsideDecor, .06, .08, 2.1, 0x3a2814, x, 1.05, z, .95);
-    box(outsideDecor, .34, .42, .34, 0x2e2e34, x, 2.3, z, .5, .7);
-    const lamp = sph(outsideDecor, .13, 0xffc36b, x, 2.3, z, .4);
-    lamp.material = new THREE.MeshBasicMaterial({ color: 0xffd98a });
-    lamp.castShadow = false;
-    const gl = addGlow(outsideDecor, x, 2.3, z, 1.5, .65);
-    flames.push({ glow: gl, small: true, seed: Math.random()*10 });
+    const lampadaire = makeLampadaire(outsideDecor, x, z, .78);
+    flames.push({ glow: lampadaire.glow, small: true, seed: Math.random()*10 });
   }));
   for (let i=0;i<7;i++) {
     [-3.1, 3.1].forEach(x => {
@@ -1238,10 +1403,12 @@ function villageBuilding(x, z, w, h, d, wallC, roofC, label, ry) {
   archTop.rotation.x = Math.PI/2; archTop.scale.y = 1;
   sph(g, .065, 0xf2c14e, .3, 1.02, d/2+.18, .35, .85);
   box(g, 1.35, .18, .62, 0x9a8a72, 0, .09, d/2+.34, .97);
-  box(g, .3, .42, .3, 0x2e2e34, .78, 1.95, d/2+.22, .5, .7);
-  const lampGlow = sph(g, .11, 0xffe2a8, .78, 1.95, d/2+.24, .3);
-  lampGlow.material = new THREE.MeshBasicMaterial({ color: 0xffe2a8 });
-  lampGlow.castShadow = false;
+  const wallLantern = add(g, new THREE.BoxGeometry(.3, .42, .3), lampGlassMats, .78, 1.95, d/2+.22);
+  wallLantern.castShadow = false;
+  add(g, new THREE.BoxGeometry(.38, .06, .38), lampIronMat, .78, 2.19, d/2+.22);
+  add(g, new THREE.BoxGeometry(.38, .06, .38), lampIronMat, .78, 1.71, d/2+.22);
+  const wallCap = add(g, new THREE.ConeGeometry(.32, .2, 4), lampIronMat, .78, 2.32, d/2+.22);
+  wallCap.rotation.y = Math.PI/4;
   addGlow(g, .78, 1.95, d/2+.3, .85, .5);
   function windowUnit(parent, wx, wy, wz, rotY) {
     const wg = new THREE.Group();
@@ -1272,6 +1439,28 @@ function villageBuilding(x, z, w, h, d, wallC, roofC, label, ry) {
   windowUnit(g, w*.28, h*.62 + .18, -d/2-.06, Math.PI);
   windowUnit(g, w/2+.06, h*.58 + .18, 0, Math.PI/2);
   windowUnit(g, -w/2-.06, h*.58 + .18, 0, -Math.PI/2);
+  /* détails : pierres d'angle, auvent de boutique, tonneaux, caisse,
+     chemin de pierres, faîtage doré, gouttière */
+  [-1,1].forEach(sd => {
+    add(g, new THREE.BoxGeometry(.24, h, .24), stoneMatB,
+      sd*w/2, h/2 + .18, d/2);
+    sph(g, .13, 0xd9a83c, sd*(w/2 + .45), topY + roofH + .12, 0, .35, .85);
+  });
+  if (label) {
+    const awning = box(g, w*.56, .07, .95, roofC, 0, 2.42, d/2 + .5, .92);
+    awning.rotation.x = .34;
+    const awningTrim = box(g, w*.56, .16, .05, 0xf5ead0, 0, 2.26, d/2 + .94, .92);
+    awningTrim.rotation.x = .1;
+    [-1,1].forEach(sd => {
+      const bracket = box(g, .07, .07, .8, 0x4a3220, sd*w*.24, 2.18, d/2 + .42, .95);
+      bracket.rotation.x = -.5;
+    });
+  }
+  cyl(g, .3, .36, .74, 0x8a5f34, w/2 - .55, .37, d/2 + .58, .94);
+  cyl(g, .25, .3, .62, 0x7a4e28, w/2 - 1.18, .31, d/2 + .52, .94);
+  box(g, .64, .64, .64, 0xa8844e, -w/2 + .62, .32, d/2 + .58, .94).rotation.y = .4;
+  box(g, 1.15, .06, 1.7, 0xb8a888, 0, .03, d/2 + 1.05, .97);
+  cyl(g, .045, .045, topY, 0x3a3e46, w/2 + .12, topY/2, d/2 + .44, .5, .7);
   if (label) signBoard(g, label, 0, h*.92 + .18, d/2+.14, 0);
   villageColliders.push({ x: x, z: z, r: Math.max(w,d)*.6 });
   return g;
@@ -1286,6 +1475,12 @@ function villageTree(x, z, s, autumn) {
     : [0x3e7d34,0x4a9440,0x5da84c,0x6fb85a,0x8ac46a];
   [[0,3.7,0,1.25],[-.9,3.1,.25,.85],[.9,3.2,-.2,.9],[.1,3.0,.6,.75],[-.3,4.15,-.4,.8]]
     .forEach(b => sph(g, b[3], pick(cols), b[0], b[1], b[2], .97));
+  sph(g, .58, autumn ? 0xf2c14e : 0x8ac46a, .35, 4.35, .3, .97);
+  if (!autumn) for (let i=0;i<5;i++) {
+    const fa = rand(0, Math.PI*2);
+    sph(g, .1, pick([0xc0392b,0xe67e22,0xf2c14e]),
+      Math.cos(fa)*1.05, rand(2.9, 3.9), Math.sin(fa)*1.05, .7);
+  }
   villageColliders.push({ x: x, z: z, r: .65*(s||1) });
   return g;
 }
@@ -1462,6 +1657,27 @@ function buildVillage() {
   signBoard(castle, "CHÂTEAU", 0, 6.1, -17.62, Math.PI);
   box(castle, 5.6, .22, 1.6, 0x9a8a72, 0, .11, -17.9, .95);
   box(castle, 4.7, .22, 1.15, 0xa8946e, 0, .3, -17.65, .95);
+  /* arche en pierre, grandes portes ouvertes, herse relevée */
+  const gateArch = add(castle, new THREE.TorusGeometry(2.35, .3, 10, 28, Math.PI),
+    stoneMat, 0, 4.55, -17.62);
+  [-1,1].forEach(sd => {
+    box(castle, .55, 4.6, .55, 0xa8946e, sd*2.35, 2.3, -17.62, .95);
+    const gateDoor = box(castle, 2.05, 4.45, .16, 0x5a3a1c,
+      sd*2.85, 2.25, -18.35, .92);
+    gateDoor.rotation.y = sd * .95;
+    [1.1, 2.3, 3.5].forEach(gy => {
+      const band = box(castle, 2.0, .18, .06, 0x2e2e34,
+        sd*2.85, gy, -18.35, .45, .85);
+      band.rotation.y = sd * .95;
+      band.position.x += Math.sin(sd * .95) * .12;
+      band.position.z += Math.cos(sd * .95) * .12;
+    });
+    makeLampadaire(villageGroup, sd*3.7, -19.4, .88);
+    villageColliders.push({ x: sd*3.7, z: -19.4, r: .45 });
+  });
+  for (let i=0;i<7;i++)
+    cyl(castle, .045, .045, 1.5, 0x2e2e34, -1.8 + i*.6, 6.15, -17.55, .45, .85);
+  box(castle, 4.1, .16, .12, 0x2e2e34, 0, 5.45, -17.55, .45, .85);
 
   /* ---- quartiers logiques en rond autour du château ---- */
   villageBuilding(-13.5, -34, 5.0, 4.6, 4.6, 0xe6d3ac, 0xb87a5a, "BOULANGERIE", faceCenter(-13.5,-34));
@@ -1603,10 +1819,17 @@ function buildVillage() {
         sph(g, .15, pick([0xe67e22,0xc0392b,0x8bc34a,0xf2c14e,0xe84393]), rand(-1.1,1.1), 1.24, rand(-.42,.42), .8);
       cyl(g, .34, .4, .7, 0x8a5f34, -1.65, .35, .6, .94);
       cyl(g, .3, .36, .62, 0x7a4e28, 1.65, .31, .55, .94);
+      box(g, .72, .72, .72, 0xa8844e, -.85, .36, 1.0, .94).rotation.y = .3;
+      box(g, 2.5, .52, .06, pick([0xc0392b,0x2471a3,0x229954,0xe8913c]),
+        0, .76, .62, .92);
+      const stallLamp = sph(g, .12, 0xffc36b, 1.15, 2.12, .55, .4);
+      stallLamp.material = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+      stallLamp.castShadow = false;
+      addGlow(g, 1.15, 2.12, .55, .9, .5);
       villageColliders.push({ x:st[0], z:st[1], r:1.95 });
     });
   /* tonneaux, caisses, panneau du village */
-  [[-9.5,-31],[9.8,-30.5],[-27,-24],[27.5,-25],[-24,12],[24,13],[4.5,-45.5]].forEach(c => {
+  [[-9.5,-31],[9.8,-30.5],[-27,-24],[27.5,-25],[-24,12],[24,13],[6.4,-46.6]].forEach(c => {
     cyl(villageGroup, .44, .5, .92, 0x8a5f34, c[0], .46, c[1], .94);
     cyl(villageGroup, .4, .46, .82, 0x7a4e28, c[0]+.9, .41, c[1]+.3, .94);
     box(villageGroup, .85, .85, .85, 0xa8844e, c[0]-.85, .43, c[1]+.25, .94).rotation.y = rand(0,.7);
@@ -1620,6 +1843,32 @@ function buildVillage() {
   [[-.5,.22],[.08,-.12],[.55,.26]].forEach(nt =>
     box(boardPost, .36, .46, .03, 0xffffff, nt[0], 1.15+nt[1], .1, .94).rotation.z = rand(-.15,.15));
   villageColliders.push({ x:4.2, z:-29.5, r:.85 });
+  /* bancs face à la fontaine, jardinières fleuries, panneaux */
+  [[-7.5,-30.6],[7.5,-30.6],[-6.5,-44.8],[6.5,-44.8]].forEach(bp => {
+    const bench = new THREE.Group();
+    bench.position.set(bp[0], 0, bp[1]);
+    bench.rotation.y = Math.atan2(0 - bp[0], -38 - bp[1]);
+    villageGroup.add(bench);
+    box(bench, 1.9, .12, .55, 0x7a4e28, 0, .48, 0, .94);
+    box(bench, 1.9, .5, .1, 0x6b4423, 0, .88, -.28, .94);
+    [-.8,.8].forEach(lx => box(bench, .14, .48, .5, 0x4a3220, lx, .24, 0, .95));
+    villageColliders.push({ x: bp[0], z: bp[1], r: 1.0 });
+  });
+  [[-8.8,-31.5],[8.8,-31.5],[-8.8,-44.5],[8.8,-44.5]].forEach(pp => {
+    cyl(villageGroup, .55, .68, .62, 0x9a8a76, pp[0], .31, pp[1], .96);
+    sph(villageGroup, .58, 0x4a9440, pp[0], .85, pp[1], .97).scale.y = .72;
+    for (let i=0;i<4;i++)
+      sph(villageGroup, .1, pick([0xe84393,0xf2c14e,0xe86a1c,0xffffff]),
+        pp[0] + rand(-.4,.4), 1.08, pp[1] + rand(-.4,.4), .8);
+    villageColliders.push({ x: pp[0], z: pp[1], r: .8 });
+  });
+  [[3.4,-27.3,"MARCHÉ",Math.PI],[-3.4,-27.3,"FONTAINE",Math.PI],
+   [24.9,-4.1,"FORGE",-Math.PI/2],[-24.9,-4.1,"ÉGLISE",Math.PI/2]]
+    .forEach(sp => {
+      cyl(villageGroup, .07, .09, 2.2, 0x5a3a1c, sp[0], 1.1, sp[1], .94);
+      signBoard(villageGroup, sp[2], sp[0], 1.95, sp[1], sp[3]);
+      villageColliders.push({ x: sp[0], z: sp[1], r: .4 });
+    });
   /* champs de blé à l'est et à l'ouest, où les habitants travaillent */
   [[-30,-28],[31,-29],[-28,26]].forEach(fc => {
     const field = add(villageGroup, new THREE.PlaneGeometry(13, 9),
@@ -1698,17 +1947,11 @@ function buildVillage() {
   const lampSpots = [];
   for (let i=0;i<12;i++) {
     const a = i/12*Math.PI*2 + .26;
-    lampSpots.push([cx + Math.cos(a)*23, cz + Math.sin(a)*23]);
+    lampSpots.push([cx + Math.cos(a)*25.9, cz + Math.sin(a)*25.9]);
   }
   lampSpots.push([-4.5,-31],[4.5,-31],[-4.5,-45],[4.5,-45],[-31,-8],[31,-10],[0,28]);
   lampSpots.forEach(lp => {
-    cyl(villageGroup, .06, .09, 2.7, 0x3a2d1c, lp[0], 1.35, lp[1], .94);
-    box(villageGroup, .42, .52, .42, 0x2e2e34, lp[0], 2.95, lp[1], .5, .7);
-    const lampGlass = sph(villageGroup, .16, 0xfff2cc, lp[0], 2.95, lp[1], .3);
-    lampGlass.material = new THREE.MeshBasicMaterial({ color: 0xfff2cc });
-    lampGlass.castShadow = false;
-    cone(villageGroup, .38, .32, 0x2e2e34, lp[0], 3.36, lp[1], .6, .6);
-    addGlow(villageGroup, lp[0], 2.95, lp[1], 1.25, .42);
+    makeLampadaire(villageGroup, lp[0], lp[1], 1);
     villageColliders.push({ x:lp[0], z:lp[1], r:.45 });
   });
   /* touffes d'herbe et fleurs instanciées partout (fluide) */
@@ -3053,6 +3296,174 @@ function catNPC(color) {
     baseY: 0, decapStyle: "head" };
 }
 
+/* ================= L'URSSAF EN 2D (sprite dessiné) =================
+   Costume noir, cravate, mains dans les poches, tête = logo rond
+   « Urssaf Officiel ». Forme 1 : logo bleu/turquoise. Forme 2
+   (furieuse) : logo gris/rouge et deux barres noires en croix. */
+const urssafTexCache = {};
+function urssafTexture(form) {
+  if (urssafTexCache[form]) return urssafTexCache[form];
+  const tex = canvasTex(512, 1024, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const suit = form === 2 ? "#1d1f24" : "#26292f";
+    const suitDark = "#14161a", suitLight = "#3a3e46";
+    g.lineJoin = "round"; g.lineCap = "round";
+    /* jambes du pantalon */
+    [[178, 252], [260, 334]].forEach(leg => {
+      const grad = g.createLinearGradient(leg[0], 0, leg[1], 0);
+      grad.addColorStop(0, suitDark); grad.addColorStop(.45, suit);
+      grad.addColorStop(1, suitDark);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(leg[0], 560); g.lineTo(leg[1], 560);
+      g.lineTo(leg[1] - 8, 942); g.lineTo(leg[0] + 10, 942);
+      g.closePath(); g.fill();
+      g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 4;
+      g.beginPath(); g.moveTo((leg[0]+leg[1])/2, 600);
+      g.lineTo((leg[0]+leg[1])/2 - 2, 920); g.stroke();
+    });
+    /* chaussures noires brillantes */
+    [[150, 262], [250, 362]].forEach(sh => {
+      g.fillStyle = "#0c0d10";
+      g.beginPath();
+      g.moveTo(sh[0], 942); g.lineTo(sh[1], 942);
+      g.quadraticCurveTo(sh[1] + 16, 972, sh[1] - 6, 986);
+      g.lineTo(sh[0] + 4, 986);
+      g.quadraticCurveTo(sh[0] - 12, 968, sh[0], 942);
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,.35)";
+      g.beginPath(); g.ellipse((sh[0]+sh[1])/2 - 12, 956, 30, 6, -.12, 0, 7); g.fill();
+    });
+    /* bras le long du corps, mains dans les poches */
+    g.strokeStyle = suit; g.lineWidth = 66;
+    g.beginPath(); g.moveTo(152, 300); g.quadraticCurveTo(128, 450, 186, 548); g.stroke();
+    g.beginPath(); g.moveTo(360, 300); g.quadraticCurveTo(384, 450, 326, 548); g.stroke();
+    g.strokeStyle = "rgba(255,255,255,.13)"; g.lineWidth = 10;
+    g.beginPath(); g.moveTo(138, 330); g.quadraticCurveTo(122, 450, 172, 532); g.stroke();
+    g.beginPath(); g.moveTo(374, 330); g.quadraticCurveTo(390, 450, 340, 532); g.stroke();
+    /* veste */
+    const jg = g.createLinearGradient(140, 0, 372, 0);
+    jg.addColorStop(0, suitDark); jg.addColorStop(.5, suitLight);
+    jg.addColorStop(1, suitDark);
+    g.fillStyle = jg;
+    g.beginPath();
+    g.moveTo(150, 282); g.quadraticCurveTo(256, 244, 362, 282);
+    g.lineTo(352, 592); g.quadraticCurveTo(256, 616, 160, 592);
+    g.closePath(); g.fill();
+    g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 5; g.stroke();
+    /* chemise blanche + cravate noire */
+    g.fillStyle = "#f4f6f8";
+    g.beginPath(); g.moveTo(206, 262); g.lineTo(306, 262);
+    g.lineTo(256, 486); g.closePath(); g.fill();
+    g.fillStyle = "#101114";
+    g.beginPath(); g.moveTo(240, 266); g.lineTo(272, 266);
+    g.lineTo(266, 300); g.lineTo(246, 300); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(246, 300); g.lineTo(266, 300);
+    g.lineTo(272, 452); g.lineTo(256, 486); g.lineTo(240, 452);
+    g.closePath(); g.fill();
+    /* revers de la veste */
+    g.fillStyle = suitDark;
+    g.beginPath(); g.moveTo(206, 262); g.lineTo(256, 486);
+    g.lineTo(214, 520); g.lineTo(178, 300); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(306, 262); g.lineTo(256, 486);
+    g.lineTo(298, 520); g.lineTo(334, 300); g.closePath(); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(206, 262); g.lineTo(256, 486); g.stroke();
+    g.beginPath(); g.moveTo(306, 262); g.lineTo(256, 486); g.stroke();
+    /* boutons + poches où les mains sont cachées */
+    g.fillStyle = "#0c0d10";
+    [528, 562].forEach(y => { g.beginPath(); g.arc(256, y, 8, 0, 7); g.fill(); });
+    [[158, 540], [306, 540]].forEach(pk => {
+      g.fillStyle = suitDark;
+      g.beginPath(); g.roundRect(pk[0], pk[1], 52, 20, 6); g.fill();
+      g.fillStyle = "#e8b48c";
+      g.beginPath(); g.ellipse(pk[0] + 26, pk[1] + 4, 17, 10, 0, 0, 7); g.fill();
+    });
+    /* poche poitrine + mouchoir */
+    g.fillStyle = suitDark; g.fillRect(316, 386, 34, 12);
+    g.fillStyle = form === 2 ? "#c0392b" : "#ffffff";
+    g.beginPath(); g.moveTo(320, 386); g.lineTo(333, 366);
+    g.lineTo(346, 386); g.closePath(); g.fill();
+    /* ---- tête : le logo rond ---- */
+    if (form === 2) {
+      /* deux barres noires en croix au-dessus, comme des sourcils furieux */
+      g.fillStyle = "#0a0a0c";
+      g.beginPath(); g.moveTo(128, 18); g.lineTo(176, 4);
+      g.lineTo(252, 96); g.lineTo(214, 118); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(384, 18); g.lineTo(336, 4);
+      g.lineTo(260, 96); g.lineTo(298, 118); g.closePath(); g.fill();
+    }
+    const hx = 256, hy = 158, hr = 116;
+    g.beginPath(); g.arc(hx, hy, hr, 0, 7);
+    g.fillStyle = form === 2 ? "#8a8f96" : "#ffffff"; g.fill();
+    g.lineWidth = 7;
+    g.strokeStyle = form === 2 ? "#4a4e54" : "#cfd8e2"; g.stroke();
+    g.save();
+    g.beginPath(); g.arc(hx, hy, hr - 4, 0, 7); g.clip();
+    if (form === 2) {
+      g.fillStyle = "#6e1423";
+      g.beginPath(); g.arc(216, 104, 40, 0, 7); g.fill();
+      g.fillStyle = "#a51f2d";
+      g.beginPath(); g.moveTo(262, 58);
+      g.quadraticCurveTo(356, 78, 344, 168);
+      g.quadraticCurveTo(306, 150, 268, 168);
+      g.quadraticCurveTo(246, 104, 262, 58); g.fill();
+      /* fissures de colère */
+      g.strokeStyle = "rgba(30,30,34,.65)"; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(168, 60); g.lineTo(196, 96);
+      g.lineTo(182, 128); g.stroke();
+      g.beginPath(); g.moveTo(348, 206); g.lineTo(320, 232);
+      g.lineTo(336, 256); g.stroke();
+    } else {
+      g.fillStyle = "#17b6ad";
+      g.beginPath(); g.arc(212, 102, 42, 0, 7); g.fill();
+      g.fillStyle = "#1d6fb8";
+      g.beginPath(); g.moveTo(264, 54);
+      g.quadraticCurveTo(358, 76, 346, 170);
+      g.quadraticCurveTo(308, 150, 270, 170);
+      g.quadraticCurveTo(248, 104, 264, 54); g.fill();
+      g.fillStyle = "#57c8e8";
+      g.beginPath(); g.moveTo(270, 168);
+      g.quadraticCurveTo(308, 150, 346, 170);
+      g.quadraticCurveTo(330, 206, 292, 210);
+      g.quadraticCurveTo(266, 196, 270, 168); g.fill();
+    }
+    g.restore();
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = form === 2 ? "#4d0d16" : "#14508c";
+    g.font = "800 56px Arial, sans-serif";
+    g.fillText("Urssaf", hx, 204);
+    g.font = "700 33px Arial, sans-serif";
+    g.fillStyle = form === 2 ? "#6e1423" : "#1d6fb8";
+    g.fillText("Officiel", hx, 244);
+  });
+  urssafTexCache[form] = tex;
+  return tex;
+}
+function buildUrssafSprite(form) {
+  const g = new THREE.Group();
+  const height = form === 2 ? 3.55 : 2.9;
+  const width = height / 2;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
+    new THREE.MeshStandardMaterial({ map: urssafTexture(form), transparent: true,
+      alphaTest: .08, side: THREE.DoubleSide, roughness: .9,
+      emissive: 0xffffff, emissiveMap: urssafTexture(form), emissiveIntensity: .34 }));
+  mesh.position.y = height / 2;
+  mesh.castShadow = true;
+  g.add(mesh);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.62, 24),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true,
+      opacity: .3, depthWrite: false }));
+  shadow.rotation.x = -Math.PI/2;
+  shadow.position.y = .02;
+  shadow.scale.set(1, .42, 1);
+  g.add(shadow);
+  const dummy = () => { const d = new THREE.Object3D(); g.add(d); return d; };
+  return { g, head: dummy(), armL: dummy(), armR: dummy(),
+    legL: dummy(), legR: dummy(), baseY: 0, decapStyle: "poof",
+    sprite: mesh, form };
+}
+
 const SKINS = [0xf0c297, 0xe0a878, 0xc98a5a, 0x8a5a3a, 0xf5d0a8];
 const CLOTHS = [0x7a4e28, 0x4a6e3a, 0x3a5a8a, 0x8a3a3a, 0x6e5a8a, 0xb07a3e, 0x2e6e6e];
 function buildNPC(type, variant) {
@@ -3116,6 +3527,8 @@ function buildNPC(type, variant) {
     case "envoye": return humanoid({ skin, cloth: pick([0x1d4a7a, 0x6e1423, 0x14532d]),
       cloth2: 0xf2c14e, hat: "cap", hatColor: 0x1d3a6e, feather: 0xf2c14e,
       hair: pick([0x3a2410, 0x16121c, 0x6b4423]), extra: "scroll", scarf: 0xf5ead0 });
+    case "urssaf": return buildUrssafSprite(1);
+    case "urssafBoss": return buildUrssafSprite(2);
     case "formateur": return humanoid({ skin: 0xa06844, cloth: 0x2a4a8a, cloth2: 0x2a4a8a,
       pants: 0x2e3448, hair: 0x16121c, shortBeard: 0x16121c, bigSmile: true, polo: true,
       brow: 0x16121c, noFreckles: true, seed: 1 });
@@ -3127,7 +3540,8 @@ const TYPE_LABEL = { paysan:"Paysan", chevalier:"Chevalier", marchand:"Marchand"
   fantome:"Fantôme", elfe:"Elfe", nain:"Nain", dragon:"Bébé dragon", champignon:"Champignon",
   grenouille:"Grenouille", barde:"Barde", boulanger:"Boulanger", bouffon:"Bouffon",
   princesse:"Princesse", loup:"Loup-garou", fee:"Fée", garde:"Garde", chat:"Chat qui parle",
-  envoye:"Envoyé", formateur:"???" };
+  envoye:"Envoyé", formateur:"???", urssaf:"Urssaf Officiel",
+  urssafBoss:"Urssaf Officiel furieux" };
 
 /* ================= INDEX DES HABITANTS (collection) ================= */
 const encountered = new Set();
@@ -3145,7 +3559,8 @@ const PORTRAIT_STYLE = {
   princesse:["#f5d0a8","#e87fc3","crown"], loup:["#8a6a4a","#4a3a2e","wolf"],
   fee:["#f5e0e8","#e87fc3","wings"], garde:["#c98a5a","#3a5a8a","helmet"],
   chat:["#e8913c","#e8913c","cat"], envoye:["#e0a878","#1d4a7a","scroll"],
-  formateur:["#a06844","#2a4a8a","formateur"]
+  formateur:["#a06844","#2a4a8a","formateur"],
+  urssaf:["#ffffff","#26292f","urssaf"], urssafBoss:["#8a8f96","#1d1f24","urssafBoss"]
 };
 function portraitSVG(type, locked, seedNum) {
   const st = PORTRAIT_STYLE[type] || ["#e0a878","#7a4e28","cap"];
@@ -3156,6 +3571,26 @@ function portraitSVG(type, locked, seedNum) {
   const bg = locked ? "#241c14" : bgCols[(seedNum || 0) % bgCols.length];
   let extra = "";
   const kind = st[2];
+  if (kind === "urssaf" || kind === "urssafBoss") {
+    const boss = kind === "urssafBoss";
+    const logo = locked ? "#3a322a" : boss ? "#8a8f96" : "#ffffff";
+    const c1 = locked ? "#2c2620" : boss ? "#6e1423" : "#17b6ad";
+    const c2 = locked ? "#241e18" : boss ? "#a51f2d" : "#1d6fb8";
+    const txt = locked ? "#3a322a" : boss ? "#4d0d16" : "#14508c";
+    return '<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="14" fill="' + bg + '"/>' +
+      (boss ? '<path d="M22 4 L34 2 L50 22 L42 27 Z" fill="#0a0a0c"/>' +
+        '<path d="M78 4 L66 2 L50 22 L58 27 Z" fill="#0a0a0c"/>' : "") +
+      '<path d="M28 100 L32 66 Q50 58 68 66 L72 100 Z" fill="' + cloth + '"/>' +
+      '<path d="M42 64 L58 64 L50 88 Z" fill="' + (locked ? "#3a322a" : "#f4f6f8") + '"/>' +
+      '<path d="M47 64 L53 64 L52 84 L50 88 L48 84 Z" fill="#101114"/>' +
+      '<circle cx="50" cy="38" r="27" fill="' + logo + '"/>' +
+      '<circle cx="40" cy="27" r="9" fill="' + c1 + '"/>' +
+      '<path d="M53 14 Q74 20 71 42 Q62 36 55 42 Q50 26 53 14 Z" fill="' + c2 + '"/>' +
+      '<text x="50" y="52" text-anchor="middle" font-family="Arial" font-weight="800" ' +
+      'font-size="12.5" fill="' + txt + '">Urssaf</text>' +
+      '<text x="50" y="60" text-anchor="middle" font-family="Arial" font-weight="700" ' +
+      'font-size="7.5" fill="' + txt + '">Officiel</text></svg>';
+  }
   if (kind === "slime") {
     return '<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="14" fill="' + bg + '"/>' +
       '<ellipse cx="50" cy="62" rx="34" ry="28" fill="' + skin + '"/>' +
@@ -3289,6 +3724,8 @@ function renderIndex() {
   const grid = $("indexGrid");
   const entries = REQUESTS.map((r, i) => ({ name: r.name, type: r.type, seed: i }));
   entries.push({ name: "Le Formateur", type: "formateur", seed: 999 });
+  entries.push({ name: "L'Urssaf", type: "urssaf", seed: 1000 });
+  entries.push({ name: "L'Urssaf furieux", type: "urssafBoss", seed: 1001 });
   let found = 0;
   grid.innerHTML = entries.map(en => {
     const ok = encountered.has(en.name);
@@ -3491,36 +3928,261 @@ buildKingWalk();
 dressKingInVelvet(kingWalk);
 
 /* ================= HABITANTS DU VILLAGE (ils vivent leur vie) ================= */
+
+/* ================= CHEMINS LOGIQUES DU VILLAGE =================
+   Les habitants marchent sur les vraies rues : grande rue en anneau
+   autour du château, rues radiales, place de la fontaine, pont.
+   Ils vont au marché, à la fontaine, au travail, puis rentrent
+   chez eux, sans traverser les bâtiments ni l'eau. */
+const urssaf = { stage: 0, left: 0, fightActive: false, guards: [],
+  bossObj: null, bossHp: 0, bossMaxHp: 60, bossX: 0, bossZ: -30,
+  attackT: 0, throwT: 0, swatT: 0, hitT: 0, lungeT: 0, endT: 0,
+  phase: "none", papers: [] };
+const POIS = {
+  gate:      { x:0,     z:-20.8, fx:0,     fz:-17.5 },
+  plazaN:    { x:0,     z:-31.4, fx:0,     fz:-38 },
+  fountainE: { x:5.3,   z:-38,   fx:0,     fz:-38 },
+  fountainW: { x:-5.3,  z:-38,   fx:0,     fz:-38 },
+  fountainS: { x:0,     z:-43.4, fx:0,     fz:-38 },
+  marketE:   { x:5.3,   z:-35,   fx:7.5,   fz:-35 },
+  marketW:   { x:-5.3,  z:-35,   fx:-7.5,  fz:-35 },
+  marketSE:  { x:5.5,   z:-41.5, fx:7.8,   fz:-41.5 },
+  marketSW:  { x:-5.5,  z:-41.5, fx:-7.8,  fz:-41.5 },
+  well:      { x:-4.8,  z:-33,   fx:-6.5,  fz:-33 },
+  boulangerie:{ x:-10.2,z:-33,   fx:-13.5, fz:-34, work:true, via:[-11.5,-29.8] },
+  auberge:   { x:10.2,  z:-33,   fx:13.5,  fz:-34, work:true, via:[11.5,-29.8] },
+  taverne:   { x:-14.4, z:-42.4, fx:-18,   fz:-44, work:true },
+  marcheHall:{ x:14.4,  z:-42.4, fx:18,    fz:-44, work:true },
+  eglise:    { x:-31.4, z:-6.6,  fx:-36,   fz:-8 },
+  forge:     { x:32,    z:-10,   fx:36,    fz:-10, work:true },
+  ecole:     { x:1.2,   z:29.6,  fx:0,     fz:34 },
+  mill:      { x:28,    z:-43,   fx:25,    fz:-46, work:true, via:[29.5,-39.5] },
+  bridgeN:   { x:1.8,   z:-48.2, fx:0,     fz:-52 },
+  riverBank: { x:3.6,   z:-47.4, fx:3.6,   fz:-52 },
+  hameau:    { x:0,     z:-60.2, fx:0,     fz:-64 },
+  fieldW:    { x:-30,   z:-28,   fx:-30,   fz:-32, work:true },
+  fieldE:    { x:31,    z:-29,   fx:31,    fz:-33, work:true },
+  fieldNW:   { x:-28,   z:26,    fx:-28,   fz:22,  work:true },
+  forestW:   { x:-25,   z:13,    fx:-32,   fz:10 }
+};
+/* maisons : porte d'entrée côté rue, pour rentrer chez soi */
+const HOME_POIS = [];
+(function buildHomes() {
+  const buildings = [[-13.5,-34],[13.5,-34],[-18,-44],[18,-44],[-36,-8],
+    [36,-10],[-30,18],[30,18],[0,34],[-15,-63],[15.5,-64]];
+  for (let i=0;i<16;i++) {
+    const a = i/16*Math.PI*2 + .19, r = 39 + (i%3)*3.2;
+    const hx = Math.cos(a)*r, hz = -6 + Math.sin(a)*r;
+    if (hz < -40 && Math.abs(hx) < 23) continue;
+    if (Math.hypot(hx+36, hz+8) < 12) continue;
+    if (Math.hypot(hx-36, hz+10) < 12) continue;
+    if (Math.hypot(hx, hz-34) < 11) continue;
+    buildings.push([hx, hz]);
+  }
+  buildings.forEach(b => {
+    const dx = 0 - b[0], dz = -6 - b[1], d = Math.hypot(dx, dz) || 1;
+    HOME_POIS.push({ x: b[0] + dx/d*4.7, z: b[1] + dz/d*4.7,
+      fx: b[0], fz: b[1], home: true });
+  });
+})();
+const pathNodes = [], pathEdges = [];
+function addPathNode(x, z) {
+  pathNodes.push([x, z]); pathEdges.push([]);
+  return pathNodes.length - 1;
+}
+function linkPath(a, b) { pathEdges[a].push(b); pathEdges[b].push(a); }
+(function buildPathGraph() {
+  const ring = [];
+  for (let i=0;i<16;i++) {
+    const a = i*Math.PI/8;
+    ring.push(addPathNode(Math.cos(a)*23, -6 + Math.sin(a)*23));
+  }
+  for (let i=0;i<16;i++) linkPath(ring[i], ring[(i+1)%16]);
+  function spoke(ringIdx, pts) {
+    let prev = ring[ringIdx];
+    pts.forEach(pt => { const n = addPathNode(pt[0], pt[1]); linkPath(prev, n); prev = n; });
+  }
+  spoke(0,  [[34,-6],[44,-6]]);              /* est, vers la forge */
+  spoke(2,  [[24,18],[31.1,25.1]]);          /* nord-est */
+  spoke(4,  [[0,28],[5.5,34],[0,40]]);       /* nord, contourne l'école */
+  spoke(6,  [[-24,18],[-31.1,25.1]]);        /* nord-ouest */
+  spoke(8,  [[-30,-6],[-36,-1.5],[-44,-6]]); /* ouest, contourne l'église */
+  spoke(10, [[-24,-30],[-31.1,-37.1]]);      /* sud-ouest, champs */
+  spoke(14, [[24,-30],[31.1,-37.1]]);        /* sud-est, champs */
+  const gate = addPathNode(0, -20.8);
+  linkPath(gate, ring[12]);
+  /* place de la fontaine : anneau autour de la fontaine */
+  const plaza = [];
+  for (let i=0;i<8;i++) {
+    const a = i*Math.PI/4;
+    plaza.push(addPathNode(Math.cos(a)*6.2, -38 + Math.sin(a)*6.2));
+  }
+  for (let i=0;i<8;i++) linkPath(plaza[i], plaza[(i+1)%8]);
+  linkPath(ring[12], plaza[2]);
+  /* vers le pont, en contournant l'étal et les tonneaux, puis le pont */
+  let prev = plaza[7];
+  [[3.4,-45.2],[3.4,-48.6],[0,-48.6],[0,-52],[0,-55.8],[0,-60.2]]
+    .forEach(pt => { const n = addPathNode(pt[0], pt[1]); linkPath(prev, n); prev = n; });
+})();
+function nearestPathNode(x, z) {
+  let best = 0, bestD = 1e9;
+  pathNodes.forEach((n, i) => {
+    const d = Math.hypot(n[0]-x, n[1]-z);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return best;
+}
+/* itinéraire par les rues, du point de départ au point d'arrivée */
+function findRoute(x, z, tx, tz, opts) {
+  opts = opts || {};
+  const start = nearestPathNode(opts.fromVia ? opts.fromVia[0] : x,
+    opts.fromVia ? opts.fromVia[1] : z);
+  const goal = nearestPathNode(opts.toVia ? opts.toVia[0] : tx,
+    opts.toVia ? opts.toVia[1] : tz);
+  const dist = pathNodes.map(() => 1e9), prev = pathNodes.map(() => -1);
+  const done = pathNodes.map(() => false);
+  dist[start] = 0;
+  for (let iter=0; iter<pathNodes.length; iter++) {
+    let u = -1, best = 1e9;
+    for (let i=0;i<pathNodes.length;i++)
+      if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+    if (u === -1 || u === goal) break;
+    done[u] = true;
+    pathEdges[u].forEach(v => {
+      const w = Math.hypot(pathNodes[u][0]-pathNodes[v][0],
+        pathNodes[u][1]-pathNodes[v][1]);
+      if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+    });
+  }
+  const pts = [];
+  let cur = goal;
+  while (cur !== -1) { pts.unshift(pathNodes[cur].slice()); cur = prev[cur]; }
+  if (opts.fromVia) pts.unshift(opts.fromVia.slice());
+  if (opts.toVia) pts.push(opts.toVia.slice());
+  pts.push([tx, tz]);
+  return pts;
+}
+function turnToward(cur, target, dt, rate) {
+  let dy = target - cur;
+  while (dy > Math.PI) dy -= Math.PI*2;
+  while (dy < -Math.PI) dy += Math.PI*2;
+  return cur + dy * Math.min(1, dt * (rate || 6));
+}
+/* avance le long de l'itinéraire, avec une petite voie décalée
+   pour ne pas marcher tous en file indienne */
+function routeStep(state, x, z, dt, speed) {
+  const route = state.route;
+  if (!route) return { x, z, done: true, moving: 0, yaw: state.yaw || 0 };
+  if (state._routeRef !== route) {
+    state._routeRef = route;
+    state.segFrom = [x, z];
+  }
+  while (state.routeIdx < route.length) {
+    const p = route[state.routeIdx];
+    if (Math.hypot(p[0]-x, p[1]-z) < .85) {
+      state.segFrom = p;
+      state.routeIdx++;
+    } else break;
+  }
+  if (state.routeIdx >= route.length)
+    return { x, z, done: true, moving: 0, yaw: state.yaw || 0 };
+  const p = route[state.routeIdx];
+  const last = state.routeIdx === route.length - 1;
+  /* voie décalée selon la direction du tronçon (fixe, pas d'orbite) */
+  const sdx = p[0] - state.segFrom[0], sdz = p[1] - state.segFrom[1];
+  const sd = Math.hypot(sdx, sdz) || 1;
+  const lane = (state.lane || 0) * (last ? .25 : 1);
+  const onBridge = Math.abs(p[0]) < .6 && p[1] < -47 && p[1] > -57;
+  const laneUse = onBridge ? clamp(lane, -.45, .45) : lane;
+  const tx = p[0] + (-sdz/sd) * laneUse, tz = p[1] + (sdx/sd) * laneUse;
+  const tdx = tx-x, tdz = tz-z, td = Math.hypot(tdx, tdz) || 1;
+  const step = Math.min(td, speed * dt);
+  return { x: x + tdx/td*step, z: z + tdz/td*step, done: false,
+    moving: 1, yaw: Math.atan2(tdx, tdz) };
+}
+/* sécurité : jamais dans un bâtiment, jamais dans l'eau hors du pont */
+function keepOnLand(pos) {
+  villageColliders.forEach(c => {
+    const dx = pos.x - c.x, dz = pos.z - c.z;
+    const d = Math.hypot(dx, dz), min = c.r + .34;
+    if (d > .001 && d < min) { pos.x = c.x + dx/d*min; pos.z = c.z + dz/d*min; }
+  });
+  if (Math.abs(pos.x) < 11.6 && pos.z > -18.8 && pos.z < 10.9) {
+    const pushes = [pos.z + 18.8, 10.9 - pos.z, pos.x + 11.6, 11.6 - pos.x];
+    const m = Math.min.apply(null, pushes);
+    if (m === pushes[0]) pos.z = -18.8;
+    else if (m === pushes[1]) pos.z = 10.9;
+    else if (m === pushes[2]) pos.x = -11.6;
+    else pos.x = 11.6;
+  }
+  if (pos.z < RIVER_Z + 2.45 && pos.z > RIVER_Z - 2.45 &&
+      Math.abs(pos.x) > 1.7) {
+    pos.z = pos.z > RIVER_Z ? RIVER_Z + 2.6 : RIVER_Z - 2.6;
+  }
+  const bd = Math.hypot(pos.x, pos.z + 6);
+  if (bd > 57) { pos.x *= 57/bd; pos.z = -6 + (pos.z + 6) * 57/bd; }
+}
+
 const villagers = [];
 const villagersGroup = new THREE.Group();
 villagersGroup.visible = false;
 scene.add(villagersGroup);
 function buildVillagers() {
   const routes = [
-    { type:"paysan", name:"Barnabé", job:"paysan", pts:[[-2,-31],[3,-36],[-4.5,-40],[2,-44]] },
-    { type:"boulanger", name:"Gaston", job:"boulanger", pts:[[-10,-32],[-4,-36],[-8,-41]] },
-    { type:"marchand", name:"Théo", job:"marchand", pts:[[7,-33],[3,-38],[8,-42],[4,-36]] },
-    { type:"paysan", name:"Noah", job:"paysan", pts:[[16,-30],[6,-29],[-8,-29],[-17,-31]] },
-    { type:"barde", name:"Oscar", job:"musicien", pts:[[-4,-42],[4,-42.5],[0,-45.5]] },
-    { type:"garde", name:"Jules", job:"garde", pts:[[2.4,-20],[2.4,-30],[-2.4,-30],[-2.4,-20]] },
-    { type:"paysan", name:"Émile", job:"vigneron", pts:[[-24,-24],[-14,-28],[14,-28],[24,-25]] },
-    { type:"chat", name:"Moustache", job:"chat du château", pts:[[-6,-34],[6,-34.5],[6,-43],[-6,-43]] },
-    { type:"elfe", name:"Lina", job:"herboriste", pts:[[-27,-14],[-20,-20],[-27,-27]] },
-    { type:"nain", name:"Hugo", job:"forgeron", pts:[[27,-14],[32,-10],[27,-6]] },
-    { type:"paysan", name:"Louis", job:"berger", pts:[[0,-45],[0,-47.5],[3,-45.5]] },
-    { type:"fee", name:"Clochette", job:"fée", pts:[[-24,-34],[-15,-31],[-8,-35]] }
+    { type:"paysan", name:"Barnabé", job:"paysan", home:0,
+      dests:["boulangerie","marketW","well","fountainW"] },
+    { type:"boulanger", name:"Gaston", job:"boulanger", home:0,
+      dests:["boulangerie","marketW","boulangerie","well"] },
+    { type:"marchand", name:"Théo", job:"marchand", home:1,
+      dests:["marketE","marcheHall","auberge","marketSE"] },
+    { type:"paysan", name:"Noah", job:"paysan", home:3,
+      dests:["fieldE","marketE","fountainE","fieldE"] },
+    { type:"barde", name:"Oscar", job:"musicien", home:1,
+      dests:["fountainE","auberge","plazaN","marketE"] },
+    { type:"garde", name:"Jules", job:"garde", home:11,
+      dests:["gate","plazaN","marketE","gate","marketW"] },
+    { type:"paysan", name:"Émile", job:"vigneron", home:12,
+      dests:["fieldE","auberge","marketE","fieldE"] },
+    { type:"chat", name:"Moustache", job:"chat du château", home:0,
+      dests:["fountainE","marketW","well","fountainS","marketSE"] },
+    { type:"elfe", name:"Lina", job:"herboriste", home:4,
+      dests:["eglise","fieldNW","well","forestW"] },
+    { type:"nain", name:"Hugo", job:"forgeron", home:5,
+      dests:["forge","marketE","auberge","forge"] },
+    { type:"paysan", name:"Louis", job:"berger", home:10,
+      dests:["hameau","bridgeN","fountainS","hameau"] },
+    { type:"fee", name:"Clochette", job:"fée", home:6,
+      dests:["fieldNW","eglise","fountainW","forestW"] }
   ];
   routes.forEach((route, i) => {
     const obj = buildNPC(route.type, 40 + i*3);
     obj.g.scale.setScalar(route.type === "chat" ? .8 : .96);
-    obj.g.position.set(route.pts[0][0], obj.baseY, route.pts[0][1]);
+    const startPoi = POIS[route.dests[0]];
+    obj.g.position.set(startPoi.x, obj.baseY, startPoi.z);
     villagersGroup.add(obj.g);
     villagers.push({ obj: obj, type: route.type, name: route.name, job: route.job,
-      pts: route.pts, idx: 1, speed: rand(.85, 1.35), phase: rand(0, 6.28),
-      pause: rand(0, 2), mode: "walk", modeT: 0, talkedAt: -99, hitCooldown: 0 });
+      dests: route.dests, destIdx: 0, homePoi: HOME_POIS[route.home % HOME_POIS.length],
+      route: null, routeIdx: 0, lane: rand(-.5, .5), yaw: 0,
+      speed: route.type === "chat" ? rand(1.5, 1.9) : rand(.95, 1.3),
+      phase: rand(0, 6.28), pauseT: rand(1, 5), mode: "pause", modeT: 0,
+      faceX: startPoi.fx, faceZ: startPoi.fz,
+      talkedAt: -99, hitCooldown: 0 });
   });
 }
 buildVillagers();
+function villagerGoTo(v, poi) {
+  const g = v.obj.g;
+  const curPoi = POIS[v.dests[v.destIdx]];
+  const fromVia = curPoi && curPoi.via &&
+    Math.hypot(g.position.x - curPoi.x, g.position.z - curPoi.z) < 3
+    ? curPoi.via : null;
+  v.route = findRoute(g.position.x, g.position.z,
+    poi.x + rand(-.4, .4), poi.z + rand(-.4, .4),
+    { fromVia: fromVia, toVia: poi.via || null });
+  v.routeIdx = 0;
+  v.faceX = poi.fx; v.faceZ = poi.fz;
+  v.mode = "walk";
+}
 function animateVillagers(dt, t) {
   villagers.forEach(v => {
     const g = v.obj.g;
@@ -3530,62 +4192,76 @@ function animateVillagers(dt, t) {
       g.rotation.x = Math.min(1.25, g.rotation.x + dt * 6);
       g.position.y = v.obj.baseY + .18;
       v.obj.armL.rotation.z = 2.5; v.obj.armR.rotation.z = -2.5;
-      if (v.modeT <= 0) { v.mode = "flee"; v.modeT = 3.2; g.rotation.x = 0; }
+      if (v.modeT <= 0) { v.mode = "flee"; v.modeT = 9; g.rotation.x = 0; v.route = null; }
       return;
     }
-    if (v.mode === "flee" || invasion.active) {
+    /* invasion ou boss : tout le monde rentre chez soi par les rues */
+    if (invasion.active || urssaf.fightActive || v.mode === "flee") {
+      if (!v.route) villagerGoTo(v, v.homePoi);
       if (v.mode === "flee") v.modeT -= dt;
-      const tx = invasion.active ? v.pts[0][0]
-        : g.position.x + (g.position.x - village.pos.x) * 2;
-      const tz = invasion.active ? v.pts[0][1]
-        : g.position.z + (g.position.z - village.pos.z) * 2;
-      const dx = tx - g.position.x, dz = tz - g.position.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist > .4) {
-        g.position.x += dx/dist * 3.1 * dt;
-        g.position.z += dz/dist * 3.1 * dt;
-        g.rotation.y = Math.atan2(dx, dz);
+      const step = routeStep(v, g.position.x, g.position.z, dt, 3.1);
+      g.position.x = step.x; g.position.z = step.z;
+      keepOnLand(g.position);
+      if (step.moving) {
+        v.yaw = turnToward(v.yaw, step.yaw, dt, 8);
+        g.rotation.y = v.yaw;
         const swingF = Math.sin(t * 11 + v.phase);
         if (v.obj.legL) { v.obj.legL.rotation.x = swingF*.75; v.obj.legR.rotation.x = -swingF*.75; }
         v.obj.armL.rotation.x = -swingF*.6; v.obj.armR.rotation.x = swingF*.6;
         g.position.y = v.obj.baseY + Math.abs(Math.sin(t * 11 + v.phase)) * .08;
+        g.rotation.x = .08;
+      } else {
+        g.rotation.x = .22;
+        if (v.obj.legL) { v.obj.legL.rotation.x *= .8; v.obj.legR.rotation.x *= .8; }
       }
-      g.rotation.x = .08;
-      if (v.mode === "flee" && v.modeT <= 0) v.mode = "walk";
+      if (v.mode === "flee" && (step.done || v.modeT <= 0)) {
+        v.mode = "pause"; v.pauseT = rand(3, 7); v.route = null;
+        v.faceX = v.homePoi.fx; v.faceZ = v.homePoi.fz;
+      }
       return;
     }
+    const talkingToMe = village.talking && village.talking.actor === v;
     const nearKing = village.active &&
-      Math.hypot(g.position.x - village.pos.x, g.position.z - village.pos.z) < 3.1;
-    if (nearKing) {
+      Math.hypot(g.position.x - village.pos.x, g.position.z - village.pos.z) < 3.2;
+    if (talkingToMe || nearKing) {
       /* ils s'arrêtent et saluent le roi */
       const dx = village.pos.x - g.position.x, dz = village.pos.z - g.position.z;
-      g.rotation.y = Math.atan2(dx, dz);
+      v.yaw = turnToward(v.yaw, Math.atan2(dx, dz), dt, 8);
+      g.rotation.y = v.yaw;
       g.rotation.x = .3 + Math.sin(t * 2.4 + v.phase) * .05;
       if (v.obj.legL) { v.obj.legL.rotation.x *= .8; v.obj.legR.rotation.x *= .8; }
       v.obj.armL.rotation.z = .5; v.obj.armR.rotation.z = -.5;
       return;
     }
     g.rotation.x = 0;
-    if (v.pause > 0) {
-      v.pause -= dt;
+    if (v.mode === "pause") {
+      v.pauseT -= dt;
+      v.yaw = turnToward(v.yaw,
+        Math.atan2(v.faceX - g.position.x, v.faceZ - g.position.z), dt, 4);
+      g.rotation.y = v.yaw;
       v.obj.head.rotation.y = Math.sin(t * 1.4 + v.phase) * .4;
       v.obj.armL.rotation.x = Math.sin(t * 2 + v.phase) * .12;
       v.obj.armR.rotation.x = -Math.sin(t * 2 + v.phase) * .12;
+      v.obj.armL.rotation.z = .12; v.obj.armR.rotation.z = -.12;
       g.position.y = v.obj.baseY + Math.sin(t * 2.2 + v.phase) * .02;
+      if (v.type === "fee") g.position.y = v.obj.baseY + .45 + Math.sin(t * 3 + v.phase) * .14;
+      if (v.pauseT <= 0) {
+        v.destIdx = (v.destIdx + 1) % v.dests.length;
+        villagerGoTo(v, POIS[v.dests[v.destIdx]]);
+      }
       return;
     }
-    const target = v.pts[v.idx % v.pts.length];
-    const dx = target[0] - g.position.x, dz = target[1] - g.position.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < .35) {
-      v.idx++;
-      v.pause = rand(.8, 3.2);
+    /* marche le long des rues vers sa destination */
+    if (!v.route) villagerGoTo(v, POIS[v.dests[v.destIdx]]);
+    const step = routeStep(v, g.position.x, g.position.z, dt, v.speed);
+    g.position.x = step.x; g.position.z = step.z;
+    keepOnLand(g.position);
+    if (step.done) {
+      v.mode = "pause"; v.pauseT = rand(3.5, 8); v.route = null;
       return;
     }
-    const vx = dx/dist, vz = dz/dist;
-    g.position.x += vx * v.speed * dt;
-    g.position.z += vz * v.speed * dt;
-    g.rotation.y = Math.atan2(vx, vz);
+    v.yaw = turnToward(v.yaw, step.yaw, dt, 7);
+    g.rotation.y = v.yaw;
     const swing = Math.sin(t * 8.5 + v.phase);
     if (v.obj.legL) { v.obj.legL.rotation.x = swing*.6; v.obj.legR.rotation.x = -swing*.6; }
     v.obj.armL.rotation.x = -swing*.45; v.obj.armR.rotation.x = swing*.45;
@@ -3596,9 +4272,9 @@ function animateVillagers(dt, t) {
 }
 
 /* ================= FOULE DU VILLAGE + INVASIONS =================
-   Plus de 100 habitants, plus de 100 ennemis et 30 gardes, mais en
-   modèles instanciés légers (8 dessins pour tout le monde) pour que
-   le jeu reste fluide sur téléphone. */
+   44 habitants + 12 villageois détaillés (moins de foule, plus
+   lisible), plus de 100 ennemis et 30 gardes en invasion, en
+   modèles instanciés légers pour rester fluide sur téléphone. */
 const CROWD_MAX = 290;
 const crowdGroup = new THREE.Group();
 crowdGroup.visible = false;
@@ -3614,13 +4290,23 @@ function crowdPart(geo, shadow) {
   return im;
 }
 const crowdParts = {
-  body: crowdPart(new THREE.CylinderGeometry(.3, .44, 1.08, 10), true),
-  head: crowdPart(new THREE.SphereGeometry(.27, 14, 11), true),
-  hat: crowdPart(new THREE.ConeGeometry(.36, .55, 12), false),
-  armL: crowdPart(new THREE.CylinderGeometry(.085, .105, .74, 8), false),
-  armR: crowdPart(new THREE.CylinderGeometry(.085, .105, .74, 8), false),
-  legL: crowdPart(new THREE.CylinderGeometry(.105, .13, .82, 8), false),
-  legR: crowdPart(new THREE.CylinderGeometry(.105, .13, .82, 8), false),
+  body: crowdPart(new THREE.CylinderGeometry(.29, .45, 1.1, 12), true),
+  vest: crowdPart(new THREE.CylinderGeometry(.325, .37, .58, 12), false),
+  head: crowdPart(new THREE.SphereGeometry(.27, 16, 12), true),
+  hair: crowdPart(new THREE.SphereGeometry(.285, 14, 10), false),
+  hat: crowdPart(new THREE.ConeGeometry(.37, .58, 14), false),
+  scarf: crowdPart(new THREE.TorusGeometry(.2, .075, 8, 18), false),
+  belt: crowdPart(new THREE.CylinderGeometry(.42, .44, .14, 12), false),
+  apron: crowdPart(new THREE.BoxGeometry(.46, .72, .05), false),
+  bag: crowdPart(new THREE.BoxGeometry(.3, .38, .18), false),
+  armL: crowdPart(new THREE.CylinderGeometry(.08, .105, .76, 10), false),
+  armR: crowdPart(new THREE.CylinderGeometry(.08, .105, .76, 10), false),
+  handL: crowdPart(new THREE.SphereGeometry(.095, 10, 8), false),
+  handR: crowdPart(new THREE.SphereGeometry(.095, 10, 8), false),
+  legL: crowdPart(new THREE.CylinderGeometry(.1, .13, .84, 10), false),
+  legR: crowdPart(new THREE.CylinderGeometry(.1, .13, .84, 10), false),
+  shoeL: crowdPart(new THREE.BoxGeometry(.17, .1, .34), false),
+  shoeR: crowdPart(new THREE.BoxGeometry(.17, .1, .34), false),
   shield: crowdPart(new THREE.BoxGeometry(.54, .74, .08), false),
   weapon: crowdPart(new THREE.BoxGeometry(.07, .9, .035), false)
 };
@@ -3636,7 +4322,10 @@ const VILLAGER_NAMES = [
   ["Victor","charpentier"],["Emma","couturière"],["Louis","berger"],["Chloé","bergère"],
   ["Arthur","apprenti"],["Jade","apprentie"],["Noah","paysan"],["Lina","paysanne"],
   ["Émile","vigneron"],["Rose","fleuriste"],["Paul","potier"],["Lucie","poterie"],
-  ["Henri","chasseur"],["Marie","herboriste"],["Oscar","musicien"],["Alice","chanteuse"]
+  ["Henri","chasseur"],["Marie","herboriste"],["Oscar","musicien"],["Alice","chanteuse"],
+  ["Camille","couturière"],["Romain","charpentier"],["Inès","fleuriste"],["Basile","pêcheur"],
+  ["Manon","jardinière"],["Gaspard","chasseur"],["Louna","enfant"],["Maël","enfant"],
+  ["Soline","herboriste"],["Tristan","garde"],["Alix","marchande"],["Célestin","moine"]
 ];
 const VILLAGER_LINES = {
   paysan:["Majesté ! Le blé pousse bien cette année, si les rats le veulent bien.",
@@ -3675,28 +4364,58 @@ const VILLAGER_LINES = {
   musicien:["Majesté, je compose une chanson sur le roi. Elle rime avec « château »."],
   chanteuse:["Je chante à la taverne ce soir, Majesté. Venez écouter, c'est gratuit pour vous !"]
 };
-const WORK_SPOTS = [
-  [-7.5,-33.4],[7.5,-33.4],[-7.8,-39.9],[7.8,-39.9],[-11,-36.4],[11,-36.4],
-  [32.8,-7.6],[32.8,-12.4],[-11.8,-32.2],[11.8,-32.2],[-30,-28],[-27,-25],
-  [31,-29],[28,-26],[-28,26],[-25,23],[-6.5,-31.6],[0,-34.2],[-31.5,-8],
-  [22.8,-43.8],[-16.2,-42.2],[16.2,-42.2],[3.2,-38],[-3.2,-38]
-];
-function crowdRandomTarget() {
+const JOB_POIS = {
+  paysan:["fieldW","fieldE","marketW"], paysanne:["fieldW","marketW","well"],
+  boulanger:["boulangerie","marketW"], boulangère:["boulangerie","marketW"],
+  marchand:["marketE","marcheHall","auberge"], marchande:["marketE","marcheHall"],
+  forgeron:["forge","marketE"], forgeronne:["forge","auberge"],
+  mamie:["fountainW","well","marketW"], papi:["fountainE","plazaN","well"],
+  enfant:["ecole","fountainE","fountainW"],
+  pêcheur:["riverBank","bridgeN","marketSE"],
+  jardinière:["fieldW","fountainW","well"],
+  meunier:["mill","marketE"], tavernière:["taverne","auberge"],
+  moine:["eglise","fountainW"], nonne:["eglise","well"],
+  garde:["gate","plazaN","marketE","marketW"],
+  charpentier:["mill","bridgeN","marketW"],
+  couturière:["auberge","marketE"],
+  berger:["fieldNW","hameau"], bergère:["fieldNW","fountainW"],
+  apprenti:["forge","ecole"], apprentie:["boulangerie","ecole"],
+  vigneron:["fieldE","auberge"], fleuriste:["fountainE","marketW"],
+  potier:["marcheHall","marketE"], poterie:["marcheHall","marketW"],
+  chasseur:["forestW","taverne"], herboriste:["eglise","fieldNW","well"],
+  musicien:["auberge","fountainE"], chanteuse:["auberge","plazaN"]
+};
+const GENERIC_POIS = ["marketE","marketW","marketSE","marketSW","fountainE",
+  "fountainW","fountainS","well","plazaN","eglise","ecole","auberge",
+  "boulangerie","taverne","bridgeN","fieldW","fieldE"];
+function crowdGoTo(a, poi, pauseMin, pauseMax) {
+  const fromVia = a.destPoi && a.destPoi.via &&
+    Math.hypot(a.x - a.destPoi.x, a.z - a.destPoi.z) < 3 ? a.destPoi.via : null;
+  a.destPoi = poi;
+  a.route = findRoute(a.x, a.z, poi.x + rand(-.55, .55), poi.z + rand(-.55, .55),
+    { fromVia: fromVia, toVia: poi.via || null });
+  a.routeIdx = 0;
+  a.faceX = poi.fx; a.faceZ = poi.fz;
+  a.pauseMin = pauseMin; a.pauseMax = pauseMax;
+  a.mode = "walk";
+}
+function crowdChooseActivity(a) {
   const r = Math.random();
-  if (r < .42) {
-    const a = rand(0, Math.PI*2);
-    return [VILLAGE_CENTER.x + Math.cos(a)*23, VILLAGE_CENTER.z + Math.sin(a)*23];
+  let poi, pMin = 3.5, pMax = 8;
+  if (r < .34) {
+    const ids = JOB_POIS[a.job] || GENERIC_POIS;
+    poi = POIS[pick(ids)]; pMin = 5; pMax = 11;
+  } else if (r < .56) {
+    poi = POIS[pick(GENERIC_POIS)];
+  } else if (r < .74) {
+    poi = a.homePoi; pMin = 6; pMax = 14;
+  } else if (r < .88) {
+    poi = pick(HOME_POIS); pMin = 4; pMax = 9;
+  } else {
+    poi = POIS[pick(["marketE","marketW","fountainE","fountainW","well","plazaN"])];
   }
-  if (r < .68) {
-    const a = rand(0, Math.PI*2), rr = rand(4.2, 8.2);
-    return [Math.cos(a)*rr, -38 + Math.sin(a)*rr];
-  }
-  if (r < .86) return pick(WORK_SPOTS).slice();
-  const a = rand(0, Math.PI*2), rr = rand(27, 47);
-  let tx = VILLAGE_CENTER.x + Math.cos(a)*rr, tz = VILLAGE_CENTER.z + Math.sin(a)*rr;
-  if (tz < -46) tz = rand(-46, -40);
-  if (Math.abs(tx) < 13 && tz > -20 && tz < 12) tx += tx < 0 ? -14 : 14;
-  return [tx, tz];
+  if (poi === a.destPoi) poi = POIS[pick(GENERIC_POIS)];
+  crowdGoTo(a, poi, pMin, pMax);
 }
 function makeCrowdActor(kind, x, z, opts) {
   opts = opts || {};
@@ -3704,12 +4423,18 @@ function makeCrowdActor(kind, x, z, opts) {
     kind: kind, x: x, z: z, yaw: rand(0, Math.PI*2), speed: opts.speed || rand(.95, 1.5),
     scale: opts.scale || rand(.88, 1.05), phase: rand(0, 6.28),
     target: null, pause: rand(0, 2.5), mode: "walk", modeT: 0,
+    route: null, routeIdx: 0, lane: rand(-.55, .55), destPoi: null,
+    homePoi: null, faceX: 0, faceZ: 0, pauseT: 0, pauseMin: 3, pauseMax: 8,
+    saluting: false, fleeingHome: false,
     hp: opts.hp || 3, maxHp: opts.hp || 3, attackT: rand(0, .5), retargetT: rand(0, .3),
     fall: 0, dead: false, deadT: 0, moving: 0, bow: 0, attackSwing: 0,
     name: opts.name || "", job: opts.job || "",
     home: [x, z], talkedAt: -99, hitCooldown: 0,
     bodyColor: opts.bodyColor, skinColor: opts.skinColor, hatColor: opts.hatColor,
     pantsColor: opts.pantsColor, hatStyle: opts.hatStyle || "cone",
+    hairColor: opts.hairColor || pick([0x3a2410,0x6b4423,0xd9b45a,0x16121c,0x8a8a96,0xe86a1c]),
+    apronColor: opts.apronColor || null, bagColor: opts.bagColor || null,
+    scarfColor: opts.scarfColor || null,
     shieldColor: opts.shieldColor || null, weaponColor: opts.weaponColor || null,
     objective: opts.objective || null
   };
@@ -3718,24 +4443,45 @@ const SKIN_TONES = [0xf0c297, 0xe0a878, 0xc98a5a, 0x8a5a3a, 0xf5d0a8, 0xa06844];
 const CLOTH_TONES = [0x7a4e28,0x4a6e3a,0x3a5a8a,0x8a3a3a,0x6e5a8a,0xb07a3e,0x2e6e6e,
   0xc46a8a,0x5a7a3a,0x8a6a3a,0x4a4a72,0xa85a3a];
 function buildCrowdVillagers() {
-  for (let i=0;i<112;i++) {
+  const APRON_JOBS = ["boulanger","boulangère","marchand","marchande","mamie",
+    "tavernière","forgeron","forgeronne","potier","poterie"];
+  for (let i=0;i<44;i++) {
     const named = VILLAGER_NAMES[i % VILLAGER_NAMES.length];
-    const work = i % 3 === 0;
-    const spot = work ? pick(WORK_SPOTS) : crowdRandomTarget();
-    const x = spot[0] + rand(-1.4, 1.4), z = spot[1] + rand(-1.4, 1.4);
-    const child = named[1] === "enfant";
+    const job = named[1];
+    const child = job === "enfant";
+    const elder = job === "mamie" || job === "papi";
+    const homePoi = HOME_POIS[i % HOME_POIS.length];
+    const jobPoi = POIS[pick(JOB_POIS[job] || GENERIC_POIS)];
+    const startRoll = Math.random();
+    const startPoi = startRoll < .5 ? homePoi
+      : startRoll < .78 ? jobPoi : POIS[pick(GENERIC_POIS)];
+    const x = startPoi.x + rand(-.6, .6), z = startPoi.z + rand(-.6, .6);
     const actor = makeCrowdActor("villager", x, z, {
-      name: named[0], job: named[1],
-      scale: child ? rand(.62,.72) : rand(.88,1.06),
-      speed: child ? rand(1.5,2.1) : rand(.9,1.45),
+      name: named[0], job: job,
+      scale: child ? rand(.62,.72) : rand(.9,1.06),
+      speed: child ? rand(1.25,1.6) : elder ? rand(.72,.88) : rand(.95,1.3),
       bodyColor: pick(CLOTH_TONES), skinColor: pick(SKIN_TONES),
       hatColor: pick(CLOTH_TONES), pantsColor: pick([0x4a3a28,0x3a3a52,0x5a4632,0x3e4a3a]),
-      hatStyle: pick(["cone","cap","cap","none","cone"]),
-      weaponColor: work && Math.random() < .5 ? 0x8a6a42 : null
+      hatStyle: job === "garde" ? "helmet"
+        : elder || job === "moine" || job === "nonne" ? "cap"
+        : pick(["cone","cap","cap","none","none"]),
+      apronColor: APRON_JOBS.includes(job)
+        ? pick([0xf5ead0,0xe8dcc0,0x8a6a42]) : null,
+      bagColor: !child && Math.random() < .42 ? pick([0x8a6a42,0x6e4a2c,0x5a4632]) : null,
+      scarfColor: Math.random() < .3
+        ? pick([0xc0392b,0x2471a3,0xe8913c,0x229954,0xe84393]) : null,
+      shieldColor: job === "garde" ? 0x2471a3 : null,
+      weaponColor: job === "garde" ? 0xd7dee6
+        : (job === "chasseur" || job === "pêcheur" ||
+           job === "paysan" || job === "paysanne") && Math.random() < .6
+          ? 0x8a6a42 : null
     });
-    actor.mode = work ? "work" : "walk";
-    actor.modeT = rand(4, 14);
-    actor.home = spot.slice();
+    actor.homePoi = homePoi;
+    actor.home = [homePoi.x, homePoi.z];
+    actor.destPoi = startPoi;
+    actor.faceX = startPoi.fx; actor.faceZ = startPoi.fz;
+    actor.mode = startPoi.work ? "work" : "pause";
+    actor.pauseT = rand(.5, 7);
     crowdVillagers.push(actor);
   }
 }
@@ -3745,12 +4491,22 @@ function setCrowdColors(actors) {
   const c = new THREE.Color();
   actors.forEach((a, i) => {
     crowdParts.body.setColorAt(i, c.setHex(a.bodyColor));
+    crowdParts.vest.setColorAt(i, c.setHex(a.bodyColor).multiplyScalar(.68));
     crowdParts.head.setColorAt(i, c.setHex(a.skinColor));
+    crowdParts.hair.setColorAt(i, c.setHex(a.hairColor));
     crowdParts.hat.setColorAt(i, c.setHex(a.hatColor));
+    crowdParts.scarf.setColorAt(i, c.setHex(a.scarfColor || 0xc0392b));
+    crowdParts.belt.setColorAt(i, c.setHex(0x3a2410));
+    crowdParts.apron.setColorAt(i, c.setHex(a.apronColor || 0xf5ead0));
+    crowdParts.bag.setColorAt(i, c.setHex(a.bagColor || 0x8a6a42));
     crowdParts.armL.setColorAt(i, c.setHex(a.bodyColor));
     crowdParts.armR.setColorAt(i, c.setHex(a.bodyColor));
+    crowdParts.handL.setColorAt(i, c.setHex(a.skinColor));
+    crowdParts.handR.setColorAt(i, c.setHex(a.skinColor));
     crowdParts.legL.setColorAt(i, c.setHex(a.pantsColor));
     crowdParts.legR.setColorAt(i, c.setHex(a.pantsColor));
+    crowdParts.shoeL.setColorAt(i, c.setHex(0x2c1c10));
+    crowdParts.shoeR.setColorAt(i, c.setHex(0x2c1c10));
     crowdParts.shield.setColorAt(i, c.setHex(a.shieldColor || 0x8a6a42));
     crowdParts.weapon.setColorAt(i, c.setHex(a.weaponColor || 0xd7dee6));
   });
@@ -3761,7 +4517,7 @@ function setCrowdColors(actors) {
   crowdActiveCount = actors.length;
 }
 function allCrowdActors() {
-  return crowdVillagers.concat(invasion.guards, invasion.enemies);
+  return crowdVillagers.concat(invasion.guards, invasion.enemies, urssaf.guards);
 }
 function refreshCrowdColors() { setCrowdColors(allCrowdActors()); }
 function writeCrowdActor(a, i, t) {
@@ -3782,9 +4538,22 @@ function writeCrowdActor(a, i, t) {
   }
   const swing = a.moving > .05 ? Math.sin(t * 8.5 + a.phase) : 0;
   const workSwing = a.mode === "work" ? Math.sin(t * 3.6 + a.phase) * .75 : 0;
-  const salute = a.mode === "salute" ? 1 : 0;
+  const salute = a.saluting ? 1 : 0;
   place(crowdParts.body, 0, .94, 0, 0, 1, 1, .86);
+  place(crowdParts.vest, 0, 1.2, 0, 0, 1, 1, .88);
+  place(crowdParts.belt, 0, .82, 0, 0, 1, 1, .88);
+  if (a.apronColor) place(crowdParts.apron, 0, 1.02, .35, .06, 1, 1, 1);
+  else place(crowdParts.apron, 0, -2, 0, 0, .001, .001, .001);
+  if (a.bagColor) place(crowdParts.bag, -.52, .8, -.05, 0, 1, 1, 1);
+  else place(crowdParts.bag, 0, -2, 0, 0, .001, .001, .001);
+  if (a.scarfColor) place(crowdParts.scarf, 0, 1.52, 0, Math.PI/2, 1, 1, 1);
+  else place(crowdParts.scarf, 0, -2, 0, 0, .001, .001, .001);
   place(crowdParts.head, 0, 1.74, 0, salute ? .3 : 0, 1, 1.06, 1);
+  if (a.hatStyle === "none")
+    place(crowdParts.hair, 0, 1.86, -.05, -.25, 1, .82, 1);
+  else if (a.hatStyle === "cap")
+    place(crowdParts.hair, 0, 1.8, -.08, -.3, 1.02, .6, 1.02);
+  else place(crowdParts.hair, 0, -2, 0, 0, .001, .001, .001);
   if (a.hatStyle === "none") place(crowdParts.hat, 0, 2.05, 0, 0, .001, .001, .001);
   else if (a.hatStyle === "cap") place(crowdParts.hat, 0, 1.98, .03, .18, 1.18, .42, 1.18);
   else if (a.hatStyle === "helmet") place(crowdParts.hat, 0, 1.94, 0, 0, 1.05, .72, 1.05);
@@ -3794,8 +4563,14 @@ function writeCrowdActor(a, i, t) {
     : a.mode === "work" ? -0.7 + workSwing : salute ? .15 : swing * .55;
   place(crowdParts.armL, -.43, 1.06, armSwingL * .3, armSwingL, 1, 1, 1);
   place(crowdParts.armR, .43, 1.06, armSwingR * .3, armSwingR, 1, 1, 1);
+  place(crowdParts.handL, -.45, 1.06 - .38*Math.cos(armSwingL),
+    armSwingL * .38, 0, 1, 1, 1);
+  place(crowdParts.handR, .45, 1.06 - .38*Math.cos(armSwingR),
+    armSwingR * .38, 0, 1, 1, 1);
   place(crowdParts.legL, -.17, .42, swing * .3, -swing * .65, 1, 1, 1);
   place(crowdParts.legR, .17, .42, -swing * .3, swing * .65, 1, 1, 1);
+  place(crowdParts.shoeL, -.17, .06, -swing * .42 + .07, 0, 1, 1, 1);
+  place(crowdParts.shoeR, .17, .06, swing * .42 + .07, 0, 1, 1, 1);
   if (a.shieldColor) place(crowdParts.shield, -.56, 1.02, .3, 0, 1, 1, 1);
   else place(crowdParts.shield, 0, -2, 0, 0, .001, .001, .001);
   if (a.weaponColor) {
@@ -4114,65 +4889,97 @@ function updateCrowdVillagers(dt, t) {
   crowdVillagers.forEach(a => {
     a.hitCooldown = Math.max(0, a.hitCooldown - dt);
     if (a.fall > 0 && a.mode !== "fallen") a.fall = Math.max(0, a.fall - dt * 1.6);
+    a.saluting = false;
     if (a.mode === "fallen") {
       a.modeT -= dt;
       a.fall = Math.min(1, a.fall + dt * 5);
       a.moving = 0;
-      if (a.modeT <= 0) { a.mode = "flee"; a.modeT = 3.2; }
+      if (a.modeT <= 0) { a.mode = "flee"; a.modeT = 9; a.route = null; }
       return;
     }
-    if (invasion.active) {
-      /* les habitants courent se mettre à l'abri */
-      const d = moveCrowdActor(a, a.home[0], a.home[1], 3.1, dt);
-      if (d < 1) { a.moving = 0; a.bow = .25; }
+    /* invasion ou boss : retour à la maison par les rues */
+    if (invasion.active || urssaf.fightActive) {
+      if (!a.fleeingHome) {
+        a.fleeingHome = true;
+        crowdGoTo(a, a.homePoi, 6, 14);
+      }
+      const step = routeStep(a, a.x, a.z, dt, 3.1);
+      a.x = step.x; a.z = step.z;
+      keepOnLand(a);
+      a.moving = step.moving;
+      if (step.moving) a.yaw = turnToward(a.yaw, step.yaw, dt, 8);
+      else a.bow = .25;
       return;
     }
+    a.fleeingHome = false;
     a.bow = 0;
     const kingDist = village.active
       ? Math.hypot(a.x - village.pos.x, a.z - village.pos.z) : 999;
     if (village.talking && village.talking.actor === a) {
-      faceCrowdActor(a, village.pos.x, village.pos.z, dt);
+      a.saluting = true;
+      a.moving = 0;
+      a.yaw = turnToward(a.yaw,
+        Math.atan2(village.pos.x - a.x, village.pos.z - a.z), dt, 8);
       a.bow = .22;
       return;
     }
     if (a.mode === "flee") {
+      if (!a.route) crowdGoTo(a, a.homePoi, 5, 10);
       a.modeT -= dt;
-      const dx = a.x - village.pos.x, dz = a.z - village.pos.z;
-      const d = Math.hypot(dx, dz) || 1;
-      moveCrowdActor(a, a.x + dx/d * 7, a.z + dz/d * 7, 3.3, dt);
-      if (a.modeT <= 0) { a.mode = "walk"; a.pause = rand(1, 3); }
+      const step = routeStep(a, a.x, a.z, dt, 3.3);
+      a.x = step.x; a.z = step.z;
+      keepOnLand(a);
+      a.moving = step.moving;
+      if (step.moving) a.yaw = turnToward(a.yaw, step.yaw, dt, 8);
+      if (step.done || a.modeT <= 0) {
+        a.mode = "pause"; a.pauseT = rand(3, 7); a.route = null;
+        a.faceX = a.homePoi.fx; a.faceZ = a.homePoi.fz;
+      }
       return;
     }
     if (kingDist < 3.4) {
-      a.mode = "salute";
-      faceCrowdActor(a, village.pos.x, village.pos.z, dt);
+      a.saluting = true;
+      a.moving = 0;
+      a.yaw = turnToward(a.yaw,
+        Math.atan2(village.pos.x - a.x, village.pos.z - a.z), dt, 8);
       a.bow = .34 + Math.sin(t * 2.4 + a.phase) * .05;
       return;
     }
-    if (a.mode === "salute") a.mode = "walk";
-    a.modeT -= dt;
-    if (a.mode === "work") {
+    if (a.mode === "work" || a.mode === "pause") {
       a.moving = 0;
-      a.yaw += Math.sin(t * .7 + a.phase) * dt * .25;
-      if (a.modeT <= 0) { a.mode = "walk"; a.target = null; a.modeT = rand(6, 16); }
+      a.pauseT -= dt;
+      a.yaw = turnToward(a.yaw, Math.atan2(a.faceX - a.x, a.faceZ - a.z), dt, 4);
+      if (a.pauseT <= 0) crowdChooseActivity(a);
       return;
     }
-    if (a.pause > 0) {
-      a.pause -= dt;
-      a.moving = 0;
-      return;
-    }
-    if (!a.target) a.target = crowdRandomTarget();
-    const d = moveCrowdActor(a, a.target[0], a.target[1], a.speed, dt);
-    if (d < .45) {
-      a.target = null;
-      a.pause = rand(.8, 3.6);
-      if (Math.random() < .3) { a.mode = "work"; a.modeT = rand(5, 13); }
-    }
-    if (a.modeT <= 0 && Math.random() < .4) {
-      a.mode = "work"; a.modeT = rand(5, 13); a.target = null;
+    if (!a.route) crowdChooseActivity(a);
+    const step = routeStep(a, a.x, a.z, dt, a.speed);
+    a.x = step.x; a.z = step.z;
+    keepOnLand(a);
+    a.moving = step.moving;
+    if (step.moving) a.yaw = turnToward(a.yaw, step.yaw, dt, 7);
+    if (step.done) {
+      a.mode = a.destPoi && a.destPoi.work ? "work" : "pause";
+      a.pauseT = rand(a.pauseMin, a.pauseMax);
+      a.route = null;
     }
   });
+  /* on ne se marche pas dessus : petite séparation entre voisins */
+  for (let i=0;i<crowdVillagers.length;i++) {
+    const a = crowdVillagers[i];
+    if (a.mode === "fallen") continue;
+    for (let j=i+1;j<crowdVillagers.length;j++) {
+      const b = crowdVillagers[j];
+      if (b.mode === "fallen") continue;
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const d2 = dx*dx + dz*dz;
+      if (d2 > .72 || d2 < .0001) continue;
+      const d = Math.sqrt(d2), push = (.85 - d) * .5;
+      const px = dx/d*push, pz = dz/d*push;
+      a.x -= px; a.z -= pz; b.x += px; b.z += pz;
+    }
+    keepOnLand(a);
+  }
 }
 function animateCrowd(dt, t) {
   if (!crowdGroup.visible) return;
@@ -4277,18 +5084,19 @@ function updateExitButton() {
   const btn = $("exitBtn");
   const canExit = game.state === "playing" && camMode === "throne" && !village.active &&
     !castleEvent.active && !escapeEvent.active && !invasion.warning && !easter.active &&
-    !indexOpen && npcState !== "react";
+    !indexOpen && npcState !== "react" && !(npc && npc.req.urssaf) &&
+    !urssaf.fightActive;
   btn.classList.toggle("hidden", !canExit);
   btn.disabled = !canExit;
 }
 function updateVillageButtons() {
   const inVillage = village.active && camMode === "village";
-  $("talkBtn").disabled = !inVillage || invasion.active || !!village.talking ||
-    village.phase === "choice";
-  $("hitBtn").textContent = invasion.active ? "Attaquer" : "Frapper";
+  $("talkBtn").disabled = !inVillage || invasion.active || urssaf.fightActive ||
+    !!village.talking || village.phase === "choice";
+  $("hitBtn").textContent = invasion.active || urssaf.fightActive ? "Attaquer" : "Frapper";
   $("hitBtn").disabled = !inVillage || !!village.talking || village.phase === "choice";
-  $("returnBtn").disabled = !inVillage || invasion.active || !!village.talking ||
-    village.phase === "choice";
+  $("returnBtn").disabled = !inVillage || invasion.active || urssaf.fightActive ||
+    !!village.talking || village.phase === "choice";
 }
 function enterVillageMode() {
   camMode = "village";
@@ -4326,6 +5134,10 @@ function startVillageInspection(forcedId) {
 function startFreeVillage() {
   if (village.active || game.state !== "playing" || camMode !== "throne") return;
   if (castleEvent.active || escapeEvent.active || invasion.warning || easter.active) return;
+  if (npc && npc.req.urssaf) {
+    toast("L'Urssaf attend ta réponse, Majesté. Tu es obligé de dire oui.", 2800);
+    return;
+  }
   if (npcState === "react") {
     toast("Finis d'abord cette audience, Majesté.", 2200);
     return;
@@ -4349,14 +5161,15 @@ function startFreeVillage() {
   setTimeout(() => {
     enterVillageMode();
     $("missionKind").textContent = "Le roi se promène au village";
-    $("missionText").textContent = "Plus de 100 habitants vivent ici, en rond autour du château.";
+    $("missionText").textContent = "Les habitants vivent ici, en rond autour du château : marché, fontaine, maisons...";
     missionMarker.visible = false;
     fadeEl.style.opacity = 0;
     toast("Le roi sort au village ! Parle aux habitants avec le bouton Parler.", 3400);
   }, 260);
 }
 function endVillageInspection() {
-  if (!village.active || invasion.active) return;
+  if (!village.active || invasion.active || urssaf.fightActive ||
+      village.phase === "urssaf") return;
   const resume = village.resumeNpc && npc;
   village.active = false;
   village.talking = null;
@@ -4446,7 +5259,8 @@ function nearestVillager(maxDist) {
   return best;
 }
 function talkToVillager() {
-  if (!village.active || invasion.active || village.talking) return;
+  if (!village.active || invasion.active || urssaf.fightActive ||
+      village.phase === "urssaf" || village.talking) return;
   initAudio();
   const target = nearestVillager(3.6);
   if (!target) {
@@ -4500,12 +5314,24 @@ function resolveTalk(which) {
 }
 function kingAttack() {
   if (!village.active || village.talking || village.phase === "choice") return;
+  if (village.phase === "urssaf" && !urssaf.fightActive) return;
   if (village.attackCooldown > 0) return;
   initAudio();
   village.attackCooldown = .45;
   village.attackT = .45;
   SFX.swoosh();
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  if (urssaf.fightActive && urssaf.phase === "fight") {
+    const dx = urssaf.bossX - village.pos.x, dz = urssaf.bossZ - village.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    if (d < 4.1 && (dx*fx + dz*fz) / d > .05) {
+      damageUrssaf(3, village.pos.x, village.pos.z);
+      SFX.clank();
+      burst(new THREE.Vector3(village.pos.x + fx*2, 1.8, village.pos.z + fz*2),
+        "star", 9, 1.3, 2.1);
+    }
+    return;
+  }
   if (invasion.active) {
     let hitCount = 0;
     invasion.enemies.forEach(e => {
@@ -4685,22 +5511,25 @@ function updateVillage(dt, t) {
       : "Promène-toi, parle aux habitants, traverse le pont... Attention à l'eau !";
     canAct = !!near;
     actLabel = "Parler";
-    $("missionText").textContent = "Plus de 100 habitants vivent ici, en rond autour du château.";
-  } else if (village.phase === "invasion") {
-    distTxt = "Attaque avec le bouton ou la touche F !";
+    $("missionText").textContent = "Les habitants vivent ici, en rond autour du château : marché, fontaine, maisons...";
+  } else if (village.phase === "invasion" || village.phase === "urssaf") {
+    distTxt = village.phase === "urssaf"
+      ? "Attaque l'Urssaf avec le bouton ou F ! Évite ses factures !"
+      : "Attaque avec le bouton ou la touche F !";
     canAct = false;
     actLabel = "⚔";
   } else {
     distTxt = "Choisis ce que fait le roi.";
     actLabel = "…";
   }
-  if (!invasion.active)
+  if (!invasion.active && !urssaf.fightActive)
     $("missionDist").textContent = distTxt + " · ZQSD / joystick pour marcher, glisse pour regarder";
   const btn = $("actionBtn");
   btn.textContent = actLabel;
   btn.disabled = !canAct;
   btn.classList.toggle("hidden",
-    village.phase === "free" || village.phase === "invasion");
+    village.phase === "free" || village.phase === "invasion" ||
+    village.phase === "urssaf");
   updateVillageButtons();
 }
 
@@ -5633,6 +6462,7 @@ const ENDINGS = {
   peurLow: ["Plus personne ne te craint", "Même les slimes te font des grimaces. Les gobelins s'assoient sur ton trône et te demandent de leur apporter du jus de fruits."],
   peurHigh: ["Tout le monde a fui", "Le royaume est désert. Il ne reste que toi, ton trône, et un écho qui répète tes ordres. Même les fantômes sont partis."],
   magieLow: ["La magie s'est éteinte", "Plus d'étincelles, plus de fées, plus de dragons. Le royaume devient tellement normal que même les licornes s'ennuient et déménagent."],
+  urssaf: ["L'Urssaf a gagné !", "L'Urssaf furieux te met K.O. avec une pile de factures. Il repart avec ta couronne, ton château, et même ton pyjama royal. La dette, c'est sérieux."],
   magieHigh: ["Explosion magique !", "Trop de magie ! Le château se transforme en gâteau géant, les gardes en grenouilles, et toi en statue de cristal qui brille très fort."]
 };
 
@@ -5723,7 +6553,8 @@ function updateHUD() {
     el.querySelector(".fill").style.width = clamp(v, 0, 100) + "%";
     el.querySelector(".num").textContent = v;
     el.querySelector(".num").classList.toggle("debt", k === "or" && v < 0);
-    el.classList.toggle("danger", v <= 18 || v >= 82);
+    el.classList.toggle("danger", k === "or"
+      ? (v <= 18 || (v >= 82 && v <= 100)) : (v <= 18 || v >= 82));
   });
   $("dayPill").innerHTML = "Jour <b>" + game.day + "</b> · Audience <b>" + game.audiences + "</b>" +
     (game.gauges.or < 0 ? " · <b>DETTE !</b>" : "");
@@ -5752,16 +6583,17 @@ function applyEffects(eff) {
     const delta = Math.round(d * scale);
     const k = GAUGE_KEYS[i];
     const wasDebt = k === "or" && game.gauges.or < 0;
+    const prevOr = game.gauges.or;
     game.gauges[k] += delta;
     chip(k, delta);
     if (k === "or") {
       if (game.gauges.or < 0) game.inDebt = true;
       else {
         game.inDebt = false;
-        if (!wasDebt && game.gauges.or <= 0) game.pendingEnd = "orLow";
-        if (game.gauges.or >= 100) game.pendingEnd = "orHigh";
+        if (!wasDebt && prevOr > 0 && game.gauges.or <= 0) game.pendingEnd = "orLow";
+        if (prevOr < 100 && game.gauges.or >= 100) game.pendingEnd = "orHigh";
       }
-      game.gauges.or = clamp(game.gauges.or, -9999, 100);
+      game.gauges.or = clamp(game.gauges.or, -9999, 9999);
     } else {
       if (game.gauges[k] <= 0) game.pendingEnd = k + "Low";
       if (game.gauges[k] >= 100) game.pendingEnd = k + "High";
@@ -5792,6 +6624,13 @@ function setButtons(on) {
   ["btnAccept","btnIgnore","btnDungeon","btnDecap"].forEach(id => $(id).disabled = !on);
 }
 function spawnNPC() {
+  if (urssaf.stage === 0 && game.state === "playing" &&
+      game.gauges.or < -900 && !game.pendingEnd) {
+    urssaf.stage = 1;
+    spawnUrssaf(1);
+    return;
+  }
+  setChoiceLabels(0);
   /* un évadé ou un libéré du cachot revient parfois faire une requête */
   let returnInfo = null, r = null;
   const dueIdx = returnQueue.findIndex(q => game.audiences >= q.due);
@@ -5837,6 +6676,11 @@ function nextAudience() {
   game.sinceVillage++;
   /* les prisonniers au cachot depuis 2 audiences deviennent des squelettes */
   agePrisoners();
+  /* l'Urssaf revient, furieux, 5 audiences après sa visite */
+  if (urssaf.stage === 2) {
+    if (urssaf.left <= 0) { spawnUrssaf(2); return; }
+    urssaf.left--;
+  }
   /* parfois, un prisonnier encore en chair essaie de s'enfuir du cachot :
      le garde prévient le roi avant l'audience suivante */
   const freshPrisoners = prisonerModels.filter(pr => !pr.skeleton);
@@ -5870,11 +6714,29 @@ function nextAudience() {
 function choose(kind) {
   if (npcState !== "talk" || !npc) return;
   initAudio();
+  if (npc.req.urssaf && kind !== "accept") {
+    toast("L'Urssaf secoue la tête : « Non, Majesté. Vous êtes obligé de dire oui. »", 3000);
+    SFX.ignore();
+    return;
+  }
   setButtons(false);
   reactKind = kind; npcState = "react"; npcT = 0;
   game.stats[kind]++;
   const r = npc.req;
-  applyEffects(r.eff[kind]);
+  if (r.urssaf === 1) {
+    game.gauges.or -= 999;
+    game.inDebt = true;
+    chip("or", -999);
+    updateHUD();
+    urssaf.stage = 2;
+    urssaf.left = 5;
+    setTimeout(() => { SFX.coin(); setTimeout(() => SFX.sad(), 320); }, 250);
+    setTimeout(() => toast("999 or payés à l'Urssaf... Il reviendra dans 5 audiences.", 3800), 900);
+  } else if (r.urssaf === 2) {
+    urssaf.stage = 3;
+  } else {
+    applyEffects(r.eff[kind]);
+  }
   setDialogue(r.name, TYPE_LABEL[r.type], "« " + r.react[kind] + " »", true);
   if (kind === "dungeon" && r.type === "envoye" && !easter.done) easter.armed = true;
   armAnim = { name: kind, t: 0 };
@@ -5884,6 +6746,7 @@ function choose(kind) {
     burst(headPos, "heart", 10, 1.1, 2.4);
     burst(headPos, "star", 6, 1.3, 2.6);
     if (r.eff.accept[0] > 0) { SFX.coin(); burst(new THREE.Vector3(2.4, 1.2, 3), "coin", 12, .8, 2.6); }
+    if (r.urssaf === 1) burst(headPos, "coin", 20, 1.5, 3);
     if (r.eff.accept[3] >= 6) { SFX.magic(); burst(headPos, "spark", 12, 1.4, 2.2); }
   } else if (kind === "ignore") {
     npc.mood = "shrug"; SFX.ignore();
@@ -5924,6 +6787,361 @@ function doDecap() {
     npc.mood = "fallen";
   }
 }
+/* ================= L'URSSAF : VISITE ET COMBAT DE BOSS =================
+   Dette sous -900 or : il vient réclamer 999 or, obligé de dire oui.
+   5 audiences plus tard, il revient furieux (forme 2, en 2D) et il
+   faut l'affronter dehors avec les gardes. Battu : l'or passe à 999.
+   Si le roi meurt : partie finie. */
+function setChoiceLabels(mode) {
+  if (mode === 1) {
+    $("btnAccept").innerHTML = "Payer 999 or<small>obligé de dire oui</small>";
+    $("btnIgnore").innerHTML = "Ignorer<small>impossible</small>";
+    $("btnDungeon").innerHTML = "Au cachot !<small>il refuse</small>";
+    $("btnDecap").innerHTML = "Décapiter<small>il refuse</small>";
+  } else if (mode === 2) {
+    $("btnAccept").innerHTML = "Combattre !<small>le roi se lève</small>";
+    $("btnIgnore").innerHTML = "Ignorer<small>impossible</small>";
+    $("btnDungeon").innerHTML = "Au cachot !<small>il refuse</small>";
+    $("btnDecap").innerHTML = "Décapiter<small>il refuse</small>";
+  } else {
+    $("btnAccept").innerHTML = "Accepter<small>touche 1</small>";
+    $("btnIgnore").innerHTML = "Ignorer<small>ne rien faire · 2</small>";
+    $("btnDungeon").innerHTML = "Au cachot !<small>refuser · 3</small>";
+    $("btnDecap").innerHTML = "Décapiter<small>cartoon · 4</small>";
+  }
+}
+function spawnUrssaf(form) {
+  removeNPC();
+  const r = form === 1 ? {
+    type: "urssaf", name: "L'Urssaf", urssaf: 1,
+    text: "Bonjour Majesté. Votre dette dépasse 900 or, alors je viens " +
+      "réclamer 999 or, tout de suite. Et non, vous n'avez pas le choix : " +
+      "c'est oui, ou... oui.",
+    clue: "L'Urssaf ne négocie jamais. Tu es obligé de dire oui.",
+    eff: { accept: [-999,0,0,0], ignore: [0,0,0,0],
+      dungeon: [0,0,0,0], decap: [0,0,0,0] },
+    react: { accept: "Merci Majesté. Je reviendrai dans 5 audiences pour " +
+      "la suite. Préparez-vous bien...",
+      ignore: "Non.", dungeon: "Non.", decap: "Non." }
+  } : {
+    type: "urssafBoss", name: "L'Urssaf furieux", urssaf: 2,
+    text: "Me revoilà, Majesté ! 5 audiences se sont écoulées. Cette fois, " +
+      "je ne demande pas : je prends ! Défendez-vous dehors, si vous osez !",
+    clue: "Il a l'air très en colère. Le roi va se lever et combattre avec ses gardes.",
+    eff: { accept: [0,0,0,0], ignore: [0,0,0,0],
+      dungeon: [0,0,0,0], decap: [0,0,0,0] },
+    react: { accept: "Dehors, Majesté ! Que le combat commence !",
+      ignore: "Non.", dungeon: "Non.", decap: "Non." }
+  };
+  const obj = buildNPC(r.type, 1);
+  obj.g.position.set(0, obj.baseY, -19.4);
+  scene.add(obj.g);
+  npc = { obj, req: r, mood: "walk", bowT: 0, stepT: 0 };
+  npcState = "enter"; npcT = 0; reactKind = null;
+  doorTarget = 1;
+  setDialogue("Audience", "—", form === 1
+    ? "Les grandes portes s'ouvrent... quelqu'un en costume noir s'approche. Il a l'air très officiel."
+    : "Les grandes portes s'ouvrent... C'EST LUI ! Il revient, et il a l'air FURIEUX !",
+    false);
+  setButtons(false);
+  initAudio();
+  SFX.knock();
+  setTimeout(() => SFX.knock(), 450);
+}
+function updateBossHud() {
+  const pct = clamp(urssaf.bossHp / urssaf.bossMaxHp * 100, 0, 100);
+  $("bossBar").style.width = pct + "%";
+  const hearts = Math.max(0, Math.ceil(village.kingHp / 2));
+  $("bossKingHp").textContent = "Vie du roi : " + "♥".repeat(hearts) +
+    " (" + Math.max(0, village.kingHp) + ")";
+}
+function startUrssafFight() {
+  const obj = npc ? npc.obj : buildNPC("urssafBoss", 1);
+  npc = null; npcState = "none"; reactKind = null;
+  urssaf.fightActive = true;
+  urssaf.phase = "fight";
+  urssaf.bossObj = obj;
+  urssaf.bossHp = urssaf.bossMaxHp = 60;
+  urssaf.bossX = 0; urssaf.bossZ = -31;
+  urssaf.attackT = 1.4; urssaf.throwT = 2.8; urssaf.swatT = 3.2;
+  urssaf.hitT = 0; urssaf.lungeT = 0; urssaf.endT = 0;
+  urssaf.papers.forEach(pp => scene.remove(pp.mesh));
+  urssaf.papers = [];
+  village.active = true;
+  village.phase = "urssaf";
+  village.talking = null;
+  village.resumeNpc = false;
+  village.kingHp = 24;
+  village.pos.set(0, 0, -20.8);
+  village.groundY = 0;
+  obj.g.position.set(urssaf.bossX, 0, urssaf.bossZ);
+  obj.g.rotation.set(0, 0, 0);
+  obj.g.scale.setScalar(1);
+  if (obj.g.children[1]) obj.g.children[1].visible = true;
+  scene.add(obj.g);
+  /* 6 gardes fidèles aux côtés du roi */
+  urssaf.guards = [];
+  for (let i=0;i<6;i++) {
+    const gx = (i % 3 - 1) * 3.1, gz = -23.4 - Math.floor(i / 3) * 1.9;
+    const guard = makeCrowdActor("guard", gx, gz, {
+      name: "Garde", job: "garde", hp: 8, speed: 3.9, scale: rand(.98, 1.08),
+      bodyColor: 0x3a5a8a, skinColor: pick(SKIN_TONES), hatColor: 0xb8c4d0,
+      pantsColor: 0x2e3a52, hatStyle: "helmet",
+      shieldColor: 0x2471a3, weaponColor: 0xd7dee6
+    });
+    guard.attackT = rand(.6, 2);
+    urssaf.guards.push(guard);
+  }
+  refreshCrowdColors();
+  const fadeEl = $("fade");
+  fadeEl.style.opacity = 1;
+  initAudio();
+  SFX.fanfare();
+  setTimeout(() => SFX.knock(), 350);
+  setTimeout(() => {
+    camMode = "village";
+    villageGroup.visible = true;
+    villagersGroup.visible = true;
+    crowdGroup.visible = true;
+    king.visible = false;
+    kingWalk.visible = true;
+    $("dialogue").classList.add("hidden");
+    $("choices").classList.add("hidden");
+    $("eventPanel").classList.add("hidden");
+    showVillageButtons();
+    $("bossHud").classList.remove("hidden");
+    updateBossHud();
+    targetYaw = 0; targetPitch = -0.12; yaw = 0; pitch = -0.12;
+    doorTarget = 0;
+    fadeEl.style.opacity = 0;
+    toast("COMBAT ! Bats l'Urssaf furieux avec tes gardes ! Attaque : bouton ou touche F.", 4600);
+  }, 300);
+}
+function damageUrssaf(dmg, fromX, fromZ) {
+  if (urssaf.phase !== "fight") return;
+  urssaf.bossHp -= dmg;
+  urssaf.hitT = .2;
+  const dx = urssaf.bossX - fromX, dz = urssaf.bossZ - fromZ;
+  const d = Math.hypot(dx, dz) || 1;
+  urssaf.bossX += dx/d * .32;
+  urssaf.bossZ += dz/d * .32;
+  const pos = { x: urssaf.bossX, z: urssaf.bossZ };
+  keepOnLand(pos);
+  urssaf.bossX = clamp(pos.x, -15, 15);
+  urssaf.bossZ = clamp(pos.z, -46, -19);
+  burst(new THREE.Vector3(urssaf.bossX, 2.4, urssaf.bossZ), "star", 7, 1.3, 2.2);
+  SFX.pop();
+  updateBossHud();
+  if (urssaf.bossHp <= 0) winUrssaf();
+}
+function hurtKing(dmg) {
+  if (urssaf.phase !== "fight") return;
+  village.kingHp -= dmg;
+  SFX.pop();
+  burst(new THREE.Vector3(village.pos.x, 1.6, village.pos.z), "star", 7, 1.1, 1.9);
+  updateBossHud();
+  if (village.kingHp <= 0) loseUrssaf();
+  else if (village.kingHp % 8 === 0)
+    toast("Aïe ! L'Urssaf te touche ! Encore " + village.kingHp + " points de vie.", 2400);
+}
+function winUrssaf() {
+  urssaf.phase = "won";
+  urssaf.fightActive = false;
+  urssaf.endT = 0;
+  const oldGold = game.gauges.or;
+  game.gauges.or = 999;
+  game.inDebt = false;
+  chip("or", 999 - oldGold);
+  updateHUD();
+  updateBossHud();
+  if (urssaf.bossObj && urssaf.bossObj.g.children[1])
+    urssaf.bossObj.g.children[1].visible = false;
+  burst(new THREE.Vector3(urssaf.bossX, 2.2, urssaf.bossZ), "coin", 26, 2.2, 3.4);
+  burst(new THREE.Vector3(urssaf.bossX, 2.6, urssaf.bossZ), "star", 18, 2, 3);
+  burst(new THREE.Vector3(urssaf.bossX, 1.4, urssaf.bossZ), "poof", 14, 1.6, 2);
+  SFX.fanfare();
+  setTimeout(() => SFX.coin(), 300);
+  toast("VICTOIRE ! L'Urssaf est battu ! Ton or passe à 999 !", 5200);
+}
+function loseUrssaf() {
+  urssaf.phase = "dead";
+  urssaf.fightActive = false;
+  urssaf.endT = 0;
+  game.pendingEnd = "urssaf";
+  village.active = false;
+  $("bossHud").classList.add("hidden");
+  hideVillageButtons();
+  toast("L'Urssaf furieux a gagné...", 3600);
+  SFX.sad();
+  setTimeout(() => gameOver(), 1100);
+}
+function cleanupUrssafFight() {
+  if (urssaf.bossObj) scene.remove(urssaf.bossObj.g);
+  urssaf.bossObj = null;
+  urssaf.guards = [];
+  urssaf.papers.forEach(pp => scene.remove(pp.mesh));
+  urssaf.papers = [];
+  urssaf.fightActive = false;
+  urssaf.phase = "none";
+  urssaf.stage = 0;
+  urssaf.left = 0;
+  $("bossHud").classList.add("hidden");
+  refreshCrowdColors();
+}
+function updateUrssafFight(dt, t) {
+  const obj = urssaf.bossObj;
+  if (!obj || urssaf.phase === "none") return;
+  const g = obj.g;
+  if (urssaf.phase === "won") {
+    urssaf.endT += dt;
+    g.rotation.x = lerp(g.rotation.x, -Math.PI/2, 1 - Math.pow(.02, dt));
+    g.position.y = Math.max(0, .12 - urssaf.endT * .1);
+    urssaf.guards.forEach((guard, i) => {
+      guard.moving = 0; guard.bow = .35 + Math.sin(t * 5 + i) * .12;
+      guard.attackSwing = Math.max(0, guard.attackSwing - dt);
+    });
+    if (urssaf.endT > 2.8 && village.active) {
+      village.active = false;
+      const fadeEl = $("fade");
+      fadeEl.style.opacity = 1;
+      setTimeout(() => {
+        cleanupUrssafFight();
+        camMode = "throne";
+        villageGroup.visible = false;
+        villagersGroup.visible = false;
+        crowdGroup.visible = false;
+        king.visible = true;
+        kingWalk.visible = false;
+        missionMarker.visible = false;
+        hideVillageButtons();
+        targetYaw = 0; targetPitch = -0.15;
+        fadeEl.style.opacity = 0;
+        if (game.pendingEnd) gameOver(); else spawnNPC();
+      }, 320);
+    }
+    return;
+  }
+  if (urssaf.phase === "dead") {
+    /* il saute de joie sur sa pile de factures */
+    g.position.y = Math.abs(Math.sin(t * 6)) * .35;
+    g.rotation.z = Math.sin(t * 6) * .1;
+    g.rotation.y = Math.atan2(village.pos.x - urssaf.bossX,
+      village.pos.z - urssaf.bossZ);
+    return;
+  }
+  if (urssaf.phase !== "fight" || camMode !== "village" || indexOpen) return;
+  $("missionKind").textContent = "Combat de boss !";
+  $("missionText").textContent = "Bats l'Urssaf furieux, Majesté !";
+  $("missionDist").textContent =
+    "Attaque avec le bouton ou la touche F · Évite ses factures volantes !";
+  const dx = village.pos.x - urssaf.bossX, dz = village.pos.z - urssaf.bossZ;
+  const dist = Math.hypot(dx, dz) || 1;
+  const speed = 2.45 + (1 - urssaf.bossHp / urssaf.bossMaxHp) * 1.15;
+  let moving = 0;
+  if (dist > 2.35) {
+    urssaf.bossX += dx/dist * speed * dt;
+    urssaf.bossZ += dz/dist * speed * dt;
+    moving = 1;
+  } else {
+    urssaf.attackT -= dt;
+    if (urssaf.attackT <= 0) {
+      urssaf.attackT = 1.15;
+      urssaf.lungeT = .38;
+      hurtKing(2);
+      if (urssaf.phase !== "fight") return;
+    }
+  }
+  const pos = { x: urssaf.bossX, z: urssaf.bossZ };
+  keepOnLand(pos);
+  urssaf.bossX = clamp(pos.x, -15, 15);
+  urssaf.bossZ = clamp(pos.z, -46, -19);
+  /* factures volantes quand le roi est loin */
+  urssaf.throwT -= dt;
+  if (dist > 5.5 && urssaf.throwT <= 0) {
+    urssaf.throwT = rand(2.4, 3.4);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(.55, .72),
+      new THREE.MeshBasicMaterial({ color: 0xf8f4e8, side: THREE.DoubleSide }));
+    mesh.position.set(urssaf.bossX, 2.3, urssaf.bossZ);
+    scene.add(mesh);
+    const flight = Math.max(.45, dist / 11);
+    urssaf.papers.push({ mesh, life: 3.2, spin: rand(6, 11),
+      vx: dx / flight, vz: dz / flight,
+      vy: (1.4 - 2.3) / flight + 3 * flight });
+    SFX.swoosh();
+  }
+  for (let i = urssaf.papers.length - 1; i >= 0; i--) {
+    const pp = urssaf.papers[i];
+    pp.life -= dt;
+    pp.vy -= 6 * dt;
+    pp.mesh.position.x += pp.vx * dt;
+    pp.mesh.position.y += pp.vy * dt;
+    pp.mesh.position.z += pp.vz * dt;
+    pp.mesh.rotation.x += pp.spin * dt;
+    pp.mesh.rotation.z += pp.spin * .7 * dt;
+    const pd = Math.hypot(pp.mesh.position.x - village.pos.x,
+      pp.mesh.position.z - village.pos.z);
+    if (pd < .85 && pp.mesh.position.y < 2.3 && pp.mesh.position.y > .2) {
+      scene.remove(pp.mesh);
+      urssaf.papers.splice(i, 1);
+      toast("Une facture te touche en pleine tête !", 2200);
+      hurtKing(2);
+      if (urssaf.phase !== "fight") return;
+      continue;
+    }
+    if (pp.life <= 0 || pp.mesh.position.y < .08) {
+      burst(pp.mesh.position.clone(), "poof", 4, .7, 1);
+      scene.remove(pp.mesh);
+      urssaf.papers.splice(i, 1);
+    }
+  }
+  /* il repousse les gardes d'un grand geste */
+  urssaf.swatT -= dt;
+  if (urssaf.swatT <= 0) {
+    urssaf.swatT = rand(2.8, 4);
+    let best = null, bestD = 3.1;
+    urssaf.guards.forEach(guard => {
+      if (guard.dead) return;
+      const d = Math.hypot(guard.x - urssaf.bossX, guard.z - urssaf.bossZ);
+      if (d < bestD) { bestD = d; best = guard; }
+    });
+    if (best) {
+      urssaf.lungeT = .34;
+      damageCrowdActor(best, 3, urssaf.bossX, urssaf.bossZ);
+      SFX.clank();
+    }
+  }
+  /* les gardes attaquent le boss */
+  urssaf.guards.forEach(guard => {
+    if (guard.dead) { guard.deadT += dt; guard.moving = 0; return; }
+    guard.attackT -= dt;
+    const gd = Math.hypot(urssaf.bossX - guard.x, urssaf.bossZ - guard.z);
+    if (gd > 1.95) {
+      moveCrowdActor(guard, urssaf.bossX, urssaf.bossZ, guard.speed, dt);
+    } else {
+      faceCrowdActor(guard, urssaf.bossX, urssaf.bossZ, dt);
+      if (guard.attackT <= 0) {
+        guard.attackT = rand(1.3, 2);
+        guard.attackSwing = .45;
+        damageUrssaf(1, guard.x, guard.z);
+      }
+    }
+  });
+  if (urssaf.phase !== "fight") return;
+  /* animation du sprite 2D : il glisse, sautille et se penche */
+  urssaf.hitT = Math.max(0, urssaf.hitT - dt);
+  urssaf.lungeT = Math.max(0, urssaf.lungeT - dt);
+  const lunge = urssaf.lungeT > 0 ? Math.sin(urssaf.lungeT / .38 * Math.PI) * .55 : 0;
+  g.position.set(urssaf.bossX + dx/dist * lunge,
+    moving ? Math.abs(Math.sin(t * 7.5)) * .09 : Math.sin(t * 2.4) * .03,
+    urssaf.bossZ + dz/dist * lunge);
+  g.rotation.y = Math.atan2(dx, dz);
+  g.rotation.z = moving ? Math.sin(t * 7.5) * .045 : Math.sin(t * 2.4) * .02;
+  g.rotation.x = lunge * .22;
+  const punch = 1 + urssaf.hitT * .55;
+  g.scale.set(punch, 2 - punch > 1.12 ? .88 : 1 / punch, 1);
+  obj.sprite.material.emissiveIntensity = .34 + urssaf.hitT * 2.6;
+}
+
 function gameOver() {
   game.state = "over";
   const end = ENDINGS[game.pendingEnd] || ENDINGS.peupleLow;
@@ -5936,6 +7154,7 @@ function gameOver() {
   $("stDec").textContent = game.stats.decap;
   setButtons(false);
   $("exitBtn").classList.add("hidden");
+  $("bossHud").classList.add("hidden");
   hideVillageButtons();
   SFX.sad();
   setTimeout(() => $("endCard").classList.remove("hidden"), 700);
@@ -5967,6 +7186,8 @@ function resetGame() {
   keysDown.clear(); joyVec = { x: 0, y: 0 };
   game.sinceEvent = 0; game.sinceVillage = 0; game.lastEscapeAt = -99;
   game.lastInvasionAt = -99;
+  cleanupUrssafFight();
+  setChoiceLabels(0);
   camMode = "throne";
   $("fade").style.opacity = 0;
   easter.armed = false; easter.active = false; easter.done = false;
@@ -6233,6 +7454,10 @@ function animateNPC(dt, t) {
         "« " + returnPrefix + npc.req.text + " »", false,
         npc.req.clue || "");
       setButtons(true);
+      if (npc.req.urssaf) {
+        setChoiceLabels(npc.req.urssaf);
+        ["btnIgnore","btnDungeon","btnDecap"].forEach(id => $(id).disabled = true);
+      }
       SFX.knock();
     }
   } else if (npcState === "talk") {
@@ -6245,6 +7470,7 @@ function animateNPC(dt, t) {
       o.armL.rotation.x = Math.sin(npcT * 14) * .4;
       o.armR.rotation.x = -Math.sin(npcT * 14) * .4;
       g.rotation.y = Math.sin(npcT * 7) * .25;
+      if (npc.req.urssaf === 2 && npcT > 1.7) { startUrssafFight(); return; }
       if (npcT > 1.9) { npcState = "leave"; npcT = 0; npc.mood = "happy"; g.rotation.y = 0; }
     } else if (reactKind === "ignore") {
       const k = Math.sin(clamp(npcT / 1.1, 0, 1) * Math.PI);
@@ -6488,6 +7714,7 @@ function loop() {
     }
     /* easter egg secret : envoyé au cachot + regarder vers le haut */
     if (easter.armed && !easter.active && !easter.done && game.state === "playing" &&
+        !(npc && npc.req.urssaf) && !urssaf.fightActive &&
         camMode === "throne" && pitch > 0.27 && targetPitch > 0.27 &&
         (npcState === "talk" || npcState === "enter" || npcState === "bow" ||
          npcState === "leave" || npcState === "none" ||
@@ -6605,6 +7832,7 @@ function loop() {
     if (!indexOpen && !easter.active && camMode !== "village") animateNPC(dt, t);
     if (villagersGroup.visible && !indexOpen) animateVillagers(dt, t);
     if (!indexOpen) animateCrowd(dt, t);
+    if (!indexOpen) updateUrssafFight(dt, t);
     animateVillageAmbient(dt, t);
     animateCastleEvent(dt, t);
     if (!indexOpen) animateEscapeEvent(dt, t);
